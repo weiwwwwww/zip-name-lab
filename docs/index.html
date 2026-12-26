@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="description" content="Compare garbled ZIP filenames in different encodings. Make a UTF-8 copy without extracting the files. Works offline in a single HTML file.">
+<title>ZipName Lab · Fix garbled ZIP filenames</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23194139'/%3E%3Cpath d='M8 8h16v3L13 21h11v3H8v-3l11-10H8z' fill='%23dbfa8f'/%3E%3C/svg%3E">
+<style>*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{--ink:#183d35;--soft:#526861;--line:#dbe3d9;--paper:#f6f6ef;--lime:#e2f7ae;--white:#fffefa;--mint:#e6f0e9;--red:#943d20}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+button,select,input,a{color:inherit;font:inherit}
+button,select,a,summary{cursor:pointer;touch-action:manipulation}
+button,select,input{border:0;border-radius:10px;background:transparent}
+button{font-weight:620}
+button:disabled{cursor:default;opacity:.56}
+button:focus-visible,summary:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ce6c3f;outline-offset:3px}
+button:hover:not(:disabled),a:hover{text-decoration:underline;text-underline-offset:4px}
+a{text-decoration:none}
+h1,h2,p{margin:0}
+.wrap{width:min(1064px,92%);margin:0 auto;padding-bottom:30px}
+header,nav,.brand,.info,.fileinfo,.save,.bottom,.actions,.option,#pages,.instructions,.meta,#filter,#tools{display:flex;align-items:center;gap:14px}
+header,.info,.save,.bottom,.instructions,#filter,#pages{justify-content:space-between}
+header{padding:20px 0;border-bottom:1px solid var(--line)}
+.brand{font-size:23px;letter-spacing:-1.05px;font-weight:780;gap:0}
+.brand svg{margin-right:10px}
+.brand span{font-weight:450;margin-left:5px;color:#507768}
+nav,.link,.bottom{font-size:14px;font-weight:600}
+nav i{width:1px;height:16px;background:#cad4c8}
+.link{padding:8px 0;min-height:38px}
+.hero{display:grid;grid-template-columns:1fr minmax(310px,34%);gap:30px;align-items:center;padding:clamp(28px,5vh,50px) 0}
+h1{letter-spacing:-.048em;font-size:clamp(32px,4vw,50px);font-weight:740;line-height:1.15;text-wrap:balance;margin:12px 0 14px}
+:lang(zh) h1{letter-spacing:-.02em;font-size:clamp(29px,3.7vw,44px)}
+.eyebrow,.tag,.letter,.id,.source{font-family:ui-monospace,"Cascadia Mono","SFMono-Regular",monospace;font-size:12px}
+.eyebrow{display:flex;align-items:center;gap:8px;letter-spacing:.13em;font-weight:bold;color:#3e6656}
+.eyebrow b{height:9px;width:9px;border-radius:100%;background:#48885c;box-shadow:0 0 0 4px #e0eadd;margin-left:4px}
+.hero p{max-width:580px;color:var(--soft);font-size:17px;line-height:1.58}
+#drop{position:relative;display:flex;align-items:center;justify-content:center;gap:23px;min-height:164px;padding:16px 12px;border-radius:20px;border:1.5px dashed #88a498;background:#e8f0e7}
+.drag #drop{background:#e2faa6;outline:4px solid #51886d;outline-offset:3px}
+.folder{width:min(36%,114px);transform:rotate(-4deg)}
+.pick{display:grid;gap:7px;text-align:center}
+.solid,.secondary{display:inline-flex;align-items:center;justify-content:center;gap:9px;line-height:1.25}
+.solid{background:#153d34;color:white;padding:14px 23px;font-size:16px;min-height:48px}
+.solid:hover:not(:disabled){background:#235e4b;text-decoration:none}
+.hint,#stats,#detail,.meta,.bottom{color:var(--soft);font-size:14px}
+#error,#progress{padding:15px;margin:0 0 18px;border-radius:12px;background:#fde5d7;color:var(--red);overflow-wrap:anywhere}
+#progress{background:var(--mint);color:var(--ink)}
+#board{background:var(--white);border:1px solid #d5dfd4;border-radius:22px;box-shadow:0 6px 18px #17362d05}
+.info{padding:13px 25px;gap:8px 15px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.fileinfo{flex:1 1 auto;min-width:0;flex-wrap:wrap;gap:6px 12px}
+.tag{font-weight:750;letter-spacing:.06em;padding:4px 9px;border-radius:7px;background:#ffe3cc;color:#85380e}
+#name{max-width:100%;overflow-wrap:anywhere;font-size:16px;unicode-bidi:plaintext}
+.actions{font-size:14px;color:#366352;gap:18px}
+#clear,#reset{color:#66716c}
+.instructions{padding:18px 25px 13px}
+h2{font-size:21px;letter-spacing:-.035em;line-height:1.35}
+#toggle{font-size:13px;color:var(--soft)}
+#tools{padding:0 25px 18px;gap:12px;flex-wrap:wrap}
+.option{gap:7px}
+.letter{color:#fff;background:#577467;display:inline-grid;place-items:center;height:23px;width:23px;border-radius:6px;flex:none;font-weight:700}
+select,input[type=search],.secondary{font-size:14px;min-height:40px;padding:7px 11px;border:1px solid #ccd7cb;border-radius:9px;background:var(--white);font-weight:550}
+select{max-width:100%}
+.secondary{background:#f1f4ee;border-color:transparent}
+#reset{margin-left:auto}
+#filter,#pages{padding:10px 25px;flex-wrap:wrap;font-size:14px}
+#filter{background:#f4f6f2}
+#filter label{display:flex;align-items:center;gap:5px}
+#filter input{accent-color:var(--ink)}
+#rows{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:36px 1fr 1fr minmax(149px,17%);gap:10px 12px;align-items:center;padding:12px 24px}
+.row+.row{border-top:1px solid #e7ece5}
+.id{color:var(--soft)}
+.name{font-size:15px;text-align:left;display:flex;gap:9px;align-items:center;min-width:0;padding:10px 11px;line-height:1.4;border:1.5px solid #dce4da;background:#fafbf7;min-height:48px;transition:background-color .12s;font-weight:500}
+.name:hover:not(:disabled){border-color:#4a8065;text-decoration:none}
+.name .letter{background:#e3ebe1;color:#456154}
+.name.on{background:#e7f6cd;border-color:#86ae54;color:#163a24;font-weight:650}
+.name.on .letter{color:white;background:#2f6443}
+.path{overflow-wrap:anywhere;white-space:pre-wrap;unicode-bidi:plaintext}
+.name span:last-child{min-width:0}.lines{display:grid;gap:4px}.lines small{color:var(--soft);font-weight:450;overflow-wrap:anywhere}
+.fixed{display:flex;align-items:center;gap:12px;grid-column:2 / 4;color:var(--soft);font-size:15px;min-width:0}
+.fixed svg{flex:none}
+.source{justify-self:start;max-width:100%;color:#49685c}
+.decision{width:100%;min-width:0}
+.decision select{width:100%;font-size:13px}
+.why,.alt{font-size:14px;grid-column:2/-1;overflow-wrap:anywhere}
+.why{color:#953c22}
+.alt{color:#305d3d}
+.empty{padding:30px;text-align:center}
+.save{padding:17px 24px;background:#ecf2ec;border-top:1px solid var(--line);border-radius:0 0 22px 22px;flex-wrap:wrap}
+.save>div{flex:1 1 270px}
+#ready{font-size:17px}
+.save .solid{min-width:200px}
+.bottom{align-items:flex-start;margin-top:17px;gap:8px 20px;flex-wrap:wrap}
+.bottom p{font-weight:400;max-width:64ch;line-height:1.65;margin:11px 0}
+summary{padding:7px 0}
+.meta{font-size:13px;padding-top:7px;white-space:nowrap}
+@media(max-width:920px){.row{grid-template-columns:29px 1fr 1fr 132px;gap:8px;padding:12px 15px}#tools{gap:9px}.hero{gap:21px}.name{padding:8px}}
+@media(max-width:790px){
+ .wrap{width:min(94%,610px)}header{padding:12px 0}nav{gap:10px}
+ .hero{display:block;padding:22px 0}.eyebrow{display:none}.hero p{font-size:15px}h1{font-size:clamp(25px,7vw,38px);margin:0 0 8px}
+ #drop{margin-top:15px;gap:17px;min-height:88px;padding:7px 13px}.folder{width:78px}
+ .pick{gap:4px}.hint{font-size:13px}.solid{font-size:15px;min-height:44px;padding:11px 19px}
+ .info,.instructions,#tools,#pages,#filter,.save{padding:12px 15px}.info{gap:2px}.fileinfo{flex-wrap:wrap;gap:4px 8px}
+ .actions{gap:18px}.actions .link{padding:2px 0;min-height:33px}
+ .instructions{padding-bottom:5px;display:block}h2{font-size:18px}
+ #tools{padding-top:4px;gap:6px}
+ .option{width:100%}.option select{min-width:0;flex:1}.option button{min-width:93px}
+ #reset{display:block;min-height:38px;padding:3px 0}
+ .row{grid-template-columns:27px minmax(0,1fr);gap:7px 6px}
+ .name,.decision,.why,.alt{grid-column:2}.name{font-size:14px;min-height:44px}
+ .fixed{grid-column:2}.source{grid-column:2}.name.on{box-shadow:none}
+ .decision{justify-self:start;width:min(100%,220px)}
+ .id{grid-row:1;align-self:start;margin-top:12px}
+ #stats{font-size:13px}.save{gap:10px}.save .solid{width:100%}
+ .bottom{margin:10px 2px 0}#filter input{max-width:100%}
+}
+@media(max-width:390px){.brand{font-size:19px}.brand svg{width:30px;margin-right:6px}nav{gap:8px;font-size:13px}.wrap{width:94%}.tag{font-size:11px}.row{padding:11px 10px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><svg aria-hidden="true" width="35" height="35" viewBox="0 0 36 36"><rect x="1" y="1" width="34" height="34" rx="10" fill="#194139"/><g stroke="#e0fa92" stroke-width="3.5"><path d="M9 10.5h17L10 25h17" fill="none"/><path d="M14 3h4m0 4h4m-4 22h4m-8 4h4" stroke-width="2.5"/></g></svg>ZipName <span>Lab</span></div>
+  <nav><button id="lang" class="link" type="button">中文</button><i></i><a href="https://github.com/weiwwwwww/zip-name-lab" target="_blank" rel="noreferrer">GitHub ↗</a></nav>
+</header>
+<main>
+<section class="hero" aria-labelledby="main-title">
+  <div>
+    <div class="eyebrow"><b></b><span data-t="local">LOCAL FILE TOOL</span></div>
+    <h1 id="main-title" data-t="title">Fix garbled ZIP filenames.</h1>
+    <p data-t="intro">Compare names side by side, then save a UTF-8 copy. Your files stay on this device.</p>
+  </div>
+  <div id="drop">
+    <svg class="folder" aria-hidden="true" viewBox="0 0 122 113">
+     <g stroke="#163c33" stroke-width="3" stroke-linejoin="round">
+      <path fill="#a7c6ac" d="M8 27Q7 21 13 20L42 17L55 25L99 20Q106 19 107 25L113 86L18 98Z"/>
+      <g transform="rotate(10 66 49)"><path fill="#fffdf2" d="M34 9H87V79H34z"/><path stroke-width="2" d="M43 21H77M43 28H72"/></g>
+      <path fill="#ddf895" d="M8 50Q7 44 14 43L106 32Q112 31 113 37L118 85Q119 92 112 93L23 104Q16 105 15 99Z"/>
+      <path stroke-width="4" d="M55 38L63 37M63 42L71 41M56 49L64 48M64 53L72 52M57 60L65 59"/>
+      <path fill="#fd9362" d="M59 63L73 61L76 81L62 83Z"/><path d="M65 76L71 75"/>
+      <path d="M11 5L17 13M4 14L12 17" stroke-linecap="round" stroke-width="2.5"/>
+     </g>
+    </svg>
+    <div class="pick"><button id="open" class="solid" data-t="open">Choose a ZIP</button>
+    <span class="hint" data-t="drop">or drop it anywhere</span></div>
+    <input type="file" id="file" hidden accept=".zip,application/zip,application/x-zip-compressed">
+  </div>
+</section>
+<p role="alert" id="error" hidden></p>
+<p id="progress" role="status" hidden></p>
+<section id="board" hidden aria-label="Archive">
+  <div class="info">
+   <div class="fileinfo"><span class="tag" id="badge">DEMO</span><strong id="name"></strong><span id="stats"></span></div>
+   <div class="actions"><button type="button" class="link" id="sample"></button><button type="button" class="link" id="clear" data-t="clear">Clear</button></div>
+  </div>
+  <div class="instructions"><h2 id="step" data-t="step">Pick the readable name in each row</h2><span id="toggle"></span></div>
+  <div id="tools">
+   <div class="option"><span class="letter">A</span><select id="left"></select><button type="button" id="all-left" class="secondary" data-t="apply">Use for all</button></div>
+   <div class="option"><span class="letter">B</span><select id="right"></select><button type="button" id="all-right" class="secondary" data-t="apply">Use for all</button></div>
+   <button id="reset" class="link" data-t="reset" type="button">Reset picks</button>
+  </div>
+  <div id="filter" hidden><input type="search" id="find" autocomplete="off"><label><input type="checkbox" id="pending"><span data-t="pending">Needs a choice</span></label></div>
+  <div id="rows"></div>
+  <div id="pages" hidden><button class="secondary" id="prev">←</button><span id="page"></span><button class="secondary" id="next">→</button></div>
+  <div class="save">
+    <div><strong id="ready" aria-live="polite"></strong><p id="detail"></p></div>
+    <button id="save" class="solid" type="button" disabled>
+     <svg width="19" height="19" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.9" fill="none" aria-hidden="true"><path d="M10 2V13M5 8L10 13L15 8M3 13V17H17V13"/></svg>
+     <span data-t="save">Save UTF-8 ZIP</span>
+    </button>
+  </div>
+</section>
+<div class="bottom">
+ <details><summary data-t="how">How it works &amp; limits</summary><p data-t="limits"></p><p data-t="privacy"></p><p data-t="support"></p></details>
+ <div class="meta"><a id="offline" href="https://github.com/weiwwwwww/zip-name-lab/releases/latest" target="_blank" rel="noreferrer" data-t="offline">Offline download ↗</a><span>v1.0.0</span></div>
+</div>
+</main>
+</div>
+<script>(() => {
+'use strict';
+// Only ZIP headers are decoded. Entry contents remain slices of the source Blob.
+const enc = new TextEncoder();
+const limits = { maxFiles: 20000, maxDirectory: 32 * 1024 * 1024, maxNameBytes: 8 * 1024 * 1024 };
+const view = a => new DataView(a.buffer, a.byteOffset, a.byteLength);
+const u16 = (a, i) => view(a).getUint16(i, true);
+const u32 = (a, i) => view(a).getUint32(i, true);
+const set16 = (a, i, v) => view(a).setUint16(i, v, true);
+const set32 = (a, i, v) => view(a).setUint32(i, v, true);
+const high = a => a.some(v => v > 127);
+const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+const EFS = 0x800;
+const LOCAL = 0x04034b50, CENTRAL = 0x02014b50, END = 0x06054b50;
+const choices = Object.freeze(['utf-8', 'gb18030', 'shift_jis', 'big5', 'euc-kr', 'cp437', 'windows-1252']);
+const upper437 = Array.from(
+  'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒ' +
+  'áíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐' +
+  '└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀' +
+  'αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ '
+);
+const decoders = new Map();
+function decode(a, code) {
+  if (code === 'cp437') return Array.from(a, b => b < 128 ? String.fromCharCode(b) : upper437[b - 128]).join('');
+  if (!choices.includes(code)) throw new TypeError('Unsupported encoding');
+  if (!decoders.has(code)) decoders.set(code, new TextDecoder(code, { fatal: true, ignoreBOM: true }));
+  return decoders.get(code).decode(a);
+}
+function optional(a, code) {
+  try { return decode(a, code); } catch { return null; }
+}
+class ZipError extends Error {
+  constructor(code, entry = 0) {
+    super(code + (entry ? ' (#' + entry + ')' : ''));
+    this.code = code;
+    this.entry = entry;
+  }
+}
+function check(ok, code, id) {
+  if (!ok) throw new ZipError(code, id);
+}
+function abortIf(signal) {
+  if (signal?.aborted) throw new DOMException('Canceled', 'AbortError');
+}
+async function bytes(file, start, size) {
+  check(start >= 0 && size >= 0 && start + size <= file.size, 'structure');
+  const data = new Uint8Array(await file.slice(start, start + size).arrayBuffer());
+  check(data.length === size, 'structure');
+  return data;
+}
+// Info-ZIP stores a CRC-32 of the old name with its Unicode Path field.
+const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
+  for (let i = 0; i < 8; i++) n = (n >>> 1) ^ ((n & 1) ? 0xedb88320 : 0);
+  return n;
+});
+function crc32(data) {
+  let n = 0xffffffff;
+  for (const byte of data) n = (n >>> 8) ^ crcTable[(n ^ byte) & 255];
+  return (n ^ 0xffffffff) >>> 0;
+}
+function extras(a, id, name, comment) {
+  const keep = [], unicode = {};
+  let length = 0;
+  for (let p = 0; p < a.length;) {
+    check(p + 4 <= a.length, 'extras', id);
+    const tag = u16(a, p), len = u16(a, p + 2), end = p + 4 + len;
+    check(end <= a.length, 'extras', id);
+    check(tag !== 1, 'zip64', id);
+    check(tag !== 0x9901 && tag !== 0x0017, 'encrypted', id);
+    if (tag === 0x7075 || tag === 0x6375) {
+      const key = tag === 0x7075 ? 'name' : 'comment';
+      const raw = key === 'name' ? name : comment;
+      if (raw && len >= 5 && a[p + 4] === 1 && u32(a, p + 5) === crc32(raw)) {
+        const text = optional(a.subarray(p + 9, end), 'utf-8');
+        if (text != null) {
+          check(unicode[key] == null || unicode[key] === text, 'mismatch', id);
+          unicode[key] = text;
+        }
+      }
+    } else {
+      keep.push(a.subarray(p, end));
+      length += end - p;
+    }
+    p = end;
+  }
+  const data = new Uint8Array(length);
+  let at = 0;
+  for (const chunk of keep) { data.set(chunk, at); at += chunk.length; }
+  return { data, ...unicode };
+}
+async function directory(file) {
+  check(file.size < 0xffffffff, 'zip64');
+  check(file.size >= 22, 'structure');
+  const from = Math.max(0, file.size - 65557);
+  const tail = await bytes(file, from, file.size - from);
+  let pos = tail.length - 22;
+  while (pos >= 0 && !(u32(tail, pos) === END && pos + 22 + u16(tail, pos + 20) === tail.length)) pos--;
+  check(pos >= 0, 'structure');
+  const end = tail.slice(pos);
+  const count = u16(end, 10), size = u32(end, 12), start = u32(end, 16);
+  check(count !== 65535 && start !== 0xffffffff && size !== 0xffffffff, 'zip64');
+  check(!u16(end, 4) && !u16(end, 6) && u16(end, 8) === count, 'split');
+  check(count <= limits.maxFiles && size <= limits.maxDirectory, 'limit');
+  check(start + size === from + pos, 'structure');
+  return { count, start, end, data: await bytes(file, start, size) };
+}
+
+function readEntries(dir) {
+  const entries = [];
+  let p = 0, total = 0;
+  const a = dir.data;
+  for (let id = 1; id <= dir.count; id++) {
+    check(p + 46 <= a.length && u32(a, p) === CENTRAL, 'structure', id);
+    const head = a.subarray(p, p + 46);
+    const flags = u16(head, 8), method = u16(head, 10);
+    check(!(flags & 0x2041), 'encrypted', id);
+    check((method === 0 || method === 8) && !(flags & ~0x080e), 'method', id);
+    check(u16(head, 34) === 0, 'split', id);
+    const mode = u32(head, 38) >>> 16, kind = mode & 0xf000;
+    check(![3, 19].includes(head[5]) || [0, 0x4000, 0x8000].includes(kind), 'special', id);
+    const compressed = u32(head, 20), size = u32(head, 24), offset = u32(head, 42);
+    check(![compressed, size, offset].includes(0xffffffff), 'zip64', id);
+    check(method !== 0 || compressed === size, 'structure', id);
+    const n = u16(head, 28), x = u16(head, 30), c = u16(head, 32);
+    total += n + c;
+    check(total <= limits.maxNameBytes, 'limit', id);
+    p += 46;
+    check(n && p + n + x + c <= a.length, 'structure', id);
+    const raw = a.subarray(p, p + n);
+    const comment = a.subarray(p + n + x, p + n + x + c);
+    const extra = extras(a.subarray(p + n, p + n + x), id, raw, comment);
+    entries.push({ id, raw, comment, extra, flags, method, compressed, size, offset, head });
+    p += n + x + c;
+  }
+  check(p === a.length, 'structure');
+  return entries;
+}
+
+async function localEntry(file, entry, end) {
+  const { id, raw, comment, offset, compressed, flags, method, head } = entry;
+  check(offset + 30 + raw.length + compressed <= end, 'structure', id);
+  const local = await bytes(file, offset, 30);
+  check(u32(local, 0) === LOCAL && u16(local, 6) === flags && u16(local, 8) === method, 'mismatch', id);
+  const n = u16(local, 26), x = u16(local, 28);
+  const start = offset + 30 + n + x;
+  check(n === raw.length && start + compressed <= end, 'structure', id);
+  const fields = await bytes(file, offset + 30, n + x);
+  check(same(raw, fields.subarray(0, n)), 'mismatch', id);
+  const localExtra = extras(fields.subarray(n), id, raw, comment);
+  for (const key of ['name', 'comment']) {
+    check(localExtra[key] == null || entry.extra[key] == null || entry.extra[key] === localExtra[key], 'mismatch', id);
+  }
+  const remainder = end - start - compressed;
+  const triple = head.subarray(16, 28);
+  if (flags & 8) {
+    check(remainder === 12 || remainder === 16, 'structure', id);
+    const desc = await bytes(file, start + compressed, remainder);
+    check(remainder !== 16 || u32(desc, 0) === 0x08074b50, 'mismatch', id);
+    check(same(desc.subarray(remainder - 12), triple), 'mismatch', id);
+  } else {
+    check(!remainder && same(local.subarray(14, 26), triple), 'mismatch', id);
+  }
+  const known = entry.extra.name ?? localExtra.name;
+  const knownComment = entry.extra.comment ?? localExtra.comment;
+  const utf = !!(flags & EFS);
+  const get = (bytes, trusted) => {
+    if (utf) {
+      const actual = optional(bytes, 'utf-8');
+      check(actual != null, 'utf8', id);
+      check(trusted == null || trusted === actual, 'mismatch', id);
+      return actual;
+    }
+    if (trusted != null) return trusted;
+    if (!high(bytes)) return decode(bytes, 'utf-8');
+    return null;
+  };
+  entry.name = get(raw, known);
+  entry.commentText = get(comment, knownComment);
+  entry.locked = entry.name != null && entry.commentText != null;
+  entry.source = utf ? 'UTF-8' : known != null ? 'Unicode' : entry.locked ? 'ASCII' : '';
+  Object.assign(entry, { local, localExtra: localExtra.data, start, end });
+}
+async function inspect(file, { signal, onProgress } = {}) {
+  abortIf(signal);
+  const dir = await directory(file);
+  const entries = readEntries(dir);
+  const order = entries.slice().sort((a, b) => a.offset - b.offset);
+  check((order[0]?.offset ?? dir.start) === 0, 'structure');
+  // Bound concurrent reads on archives with thousands of small entries.
+  let extraBytes = 0;
+  for (let i = 0; i < order.length; i += 24) {
+    abortIf(signal);
+    const group = order.slice(i, i + 24);
+    await Promise.all(group.map((entry, k) => localEntry(file, entry, order[i + k + 1]?.offset ?? dir.start)));
+    for (const e of group) extraBytes += e.localExtra.length;
+    check(extraBytes <= limits.maxDirectory, 'limit');
+    onProgress?.(Math.min(i + group.length, order.length), order.length);
+  }
+  abortIf(signal);
+  return { file, entries, order, end: dir.end };
+}
+function candidate(entry, code) {
+  const text = entry.name ?? optional(entry.raw, code);
+  // A trail byte can look like a backslash in Shift-JIS. Decode before splitting.
+  return text == null ? null : text.replaceAll('\\', '/');
+}
+function pathProblem(s) {
+  if (!s || s.startsWith('/') || /[\0-\x1f\x7f<>:"|?*\u202a-\u202e\u2066-\u2069]/.test(s)) return true;
+  const parts = s.replace(/\/$/, '').split('/');
+  if (parts.length > 256) return true;
+  return parts.some(x => !x || x.endsWith('.') || x.endsWith(' ') ||
+    /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(x));
+}
+function conflicts(rows) {
+  const index = new Map();
+  const mark = (a, b) => { a.issue = b.issue = 'collision'; };
+  for (const r of rows) {
+    if (r.issue) continue;
+    const dir = r.name.endsWith('/');
+    const parts = r.name.replace(/\/$/, '').split('/');
+    let branch = index;
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i], key = part.normalize('NFC').toLowerCase();
+      const terminal = i === parts.length - 1;
+      if (!branch.has(key)) branch.set(key, { first: r, spelling: part, next: new Map() });
+      const node = branch.get(key);
+      if (node.spelling !== part) mark(r, node.first);
+      if (node.file) mark(r, node.file);
+      if (terminal) {
+        if (node.dir || (!dir && node.next.size)) mark(r, node.dir || node.first);
+        if (dir) node.dir = r;
+        else node.file = r;
+      }
+      branch = node.next;
+    }
+  }
+}
+// An unmarked, non-ASCII name requires an explicit choice, even when valid in several encodings.
+function plan(zip, { encoding = '', overrides = {} } = {}) {
+  const rows = zip.entries.map(e => {
+    const code = e.locked ? '' : Object.hasOwn(overrides, e.id) ? overrides[e.id] : encoding;
+    const name = candidate(e, code);
+    const comment = e.commentText ?? optional(e.comment, code);
+    let issue = '';
+    if (!e.locked && !code) issue = 'choose';
+    else if (name == null || comment == null) issue = 'decode';
+    else if (pathProblem(name)) issue = 'path';
+    else if (enc.encode(name).length > 65535 || enc.encode(comment).length > 65535) issue = 'long';
+    return { id: e.id, name, source: e.locked ? e.source : code, comment, issue, locked: e.locked };
+  });
+  conflicts(rows);
+  const blocked = rows.filter(r => r.issue).length;
+  return { rows, blocked };
+}
+function rewrite(zip, selection = {}) {
+  const { rows } = plan(zip, selection);
+  const bad = rows.find(r => r.issue);
+  if (bad) throw new ZipError(bad.issue, bad.id);
+  const parts = [], headers = new Map();
+  let pos = 0;
+  for (const e of zip.order) {
+    const row = rows[e.id - 1], name = enc.encode(row.name), comment = enc.encode(row.comment);
+    const local = e.local.slice(), central = e.head.slice();
+    set16(local, 6, e.flags | EFS);
+    set16(local, 26, name.length); set16(local, 28, e.localExtra.length);
+    set16(central, 8, e.flags | EFS);
+    set16(central, 28, name.length); set16(central, 30, e.extra.data.length);
+    set16(central, 32, comment.length); set32(central, 42, pos);
+    headers.set(e, [central, name, e.extra.data, comment]);
+    parts.push(local, name, e.localExtra, zip.file.slice(e.start, e.end));
+    pos += 30 + name.length + e.localExtra.length + (e.end - e.start);
+    check(pos < 0xffffffff, 'zip64');
+  }
+  const base = pos;
+  for (const e of zip.entries) {
+    for (const h of headers.get(e)) { parts.push(h); pos += h.length; }
+  }
+  check(pos + zip.end.length < 0xffffffff, 'zip64');
+  const end = zip.end.slice();
+  set32(end, 12, pos - base); set32(end, 16, base);
+  parts.push(end);
+  return new Blob(parts, { type: 'application/zip' });
+}
+
+
+
+// Tiny stored ZIPs for the demo and conformance tests. No external assets.
+const u = new TextEncoder();
+const chars = s => Uint8Array.from(s.match(/../g), x => parseInt(x, 16));
+function example() {
+  return stored([
+    { raw: chars('d7cac1cf2fb4bac8d5c7e5b5a52e747874'), text: '春日清单\n茶叶\n水果\n' },
+    { raw: chars('955c8e862f82a482dd2e747874'), text: '海と空。\n' },
+    { raw: u.encode('Read me.txt'), text: 'ZipName Lab | Two text files from two different locales.\n' }
+  ]);
+}
+function stored(records, tail = new Uint8Array()) {
+  const local = [], central = [];
+  let pos = 0, size = 0;
+  for (const { raw, text = 'Example', flags = 0, extra = new Uint8Array(), comment = new Uint8Array() } of records) {
+    const data = u.encode(text);
+    const l = new Uint8Array(30), h = new Uint8Array(46);
+    const a = new DataView(l.buffer), b = new DataView(h.buffer);
+    a.setUint32(0, 0x04034b50, true); a.setUint16(4, 20, true);
+    a.setUint16(6, flags, true); a.setUint16(12, 0x5821, true);
+    a.setUint32(14, crc32(data), true);
+    a.setUint32(18, data.length, true); a.setUint32(22, data.length, true);
+    a.setUint16(26, raw.length, true); a.setUint16(28, extra.length, true);
+    b.setUint32(0, 0x02014b50, true); b.setUint16(4, 20, true);
+    h.set(l.subarray(4, 30), 6);
+    b.setUint16(32, comment.length, true); b.setUint32(42, pos, true);
+    local.push(l, raw, extra, data); central.push(h, raw, extra, comment);
+    pos += 30 + raw.length + extra.length + data.length;
+    size += 46 + raw.length + extra.length + comment.length;
+  }
+  const end = new Uint8Array(22), d = new DataView(end.buffer);
+  d.setUint32(0, 0x06054b50, true);
+  d.setUint16(8, records.length, true); d.setUint16(10, records.length, true);
+  d.setUint32(12, size, true); d.setUint32(16, pos, true); d.setUint16(20, tail.length, true);
+  return new Blob([...local, ...central, end, tail], { type: 'application/zip' });
+}
+
+
+
+
+const $ = id => document.getElementById(id);
+const labels = {
+  local: ['OFFLINE · ON YOUR DEVICE', '本机处理 · 可离线使用'],
+  title: ['Fix garbled ZIP filenames.', '修复 ZIP 文件名乱码'],
+  intro: ['Compare encodings side by side. Save a UTF-8 copy without unpacking or uploading your files.', '对照两种编码，逐项选出正确的文件名。另存 UTF-8 副本，无需解压或上传文件。'],
+  open: ['Choose a ZIP', '选择 ZIP 文件'],
+  drop: ['or drop it anywhere', '或将文件拖到页面上'],
+  demo: ['SAMPLE', '示例'],
+  yours: ['LOCAL', '本机'],
+  clear: ['Clear', '清空'],
+  sample: ['Try the sample', '试试示例'],
+  download: ['Get original ZIP ↓', '下载原始示例 ↓'],
+  step: ['Pick the readable name in each row', '每行选一个能看懂的名字'],
+  compare: ['Two encodings in one demo ZIP', '示例里有两种编码'],
+  change: ['Switching views keeps your picks', '切换对照编码会保留已选结果'],
+  apply: ['Use for all', '全部选用'],
+  reset: ['Reset picks', '重置选择'],
+  choose: ['Pick a name', '请选择编码'],
+  pending: ['Needs review', '只看待确认项'],
+  search: ['Filter by filename', '按文件名筛选'],
+  left: ['Encoding A', '对照编码 A'],
+  right: ['Encoding B', '对照编码 B'],
+  pages: ['Pages', '页数'],
+  prev: ['Previous page', '上一页'],
+  next: ['Next page', '下一页'],
+  save: ['Save UTF-8 ZIP', '另存 UTF-8 副本'],
+  ready: ['Ready to save', '可以另存了'],
+  done: ['Download requested', '已请求浏览器下载'],
+  detail: ['File contents stay byte-for-byte the same.', '只处理名称和相关目录信息，文件内容原样保留。'],
+  locked: ['Already readable', '无需修改'],
+  saved: ['Check your downloads. The original was left alone.', '请查看浏览器下载列表，原压缩包保持不变。'],
+  busy: ['Reading directory…', '正在读取文件目录…'],
+  unsupported: ['Could not read this file. Try an ordinary ZIP.', '无法读取该文件，请选取普通 ZIP 文件。'],
+  encrypted: ['Password-protected ZIPs are not supported.', '不处理带密码的压缩包。'],
+  special: ['Special files and symbolic links are not supported.', '不处理特殊文件或符号链接。'],
+  mismatch: ['The directory and entry headers disagree.', '目录与文件头信息不一致。'],
+  method: ['Only Store and Deflate entries are supported.', '仅支持存储和 Deflate 压缩。'],
+  structure: ['Expected a standard ZIP with matching headers.', '请使用结构完整的标准 ZIP。'],
+  split: ['Split archives are not supported.', '不支持分卷压缩包。'],
+  utf8: ['A name or comment marked UTF-8 is invalid.', '标为 UTF-8 的文件名或备注无效。'],
+  extras: ['An extra field is incomplete.', '压缩包的扩展信息不完整。'],
+  zip64: ['ZIP64 and archives of 4 GiB or larger are not supported.', '不支持 ZIP64 或大小达到 4 GiB 的文件。'],
+  limit: ['Archive directory too large. See limits below.', '文件目录过大，请查看下方限制。'],
+  decode: ['Cannot decode name or comment. Pick another encoding.', '无法读取名称或备注，请尝试另一种编码。'],
+  invalid: ['Unreadable', '无法解码'],
+  path: ['This path is not portable. It cannot be saved here.', '这个路径无法跨系统使用，不能另存。'],
+  long: ['Name or comment exceeds the ZIP field size.', '文件名或备注长度超限。'],
+  collision: ['Two names could refer to the same path. Check your choices.', '多个名称会指向同一路径，请更换编码。'],
+  empty: ['Empty archive', '空压缩包'],
+  none: ['No matching entries.', '没有符合条件的条目。'],
+  review: ['Review the highlighted entries before saving.', '请先确认全部待处理项。'],
+  files: ['entries', '项'],
+  unresolved: ['to review', '项待确认'],
+  how: ['How it works & limits', '原理与限制'],
+  limits: ['For ordinary ZIPs below 4 GiB. Up to 20,000 entries, 32 MiB of directory data, 8 MiB of names and file comments. No ZIP64, encryption, split archives or symbolic links. The tool does not check whether file contents are intact.', '适用于小于 4 GiB 的普通 ZIP。最多 2 万项，目录上限 32 MiB，文件名与备注共 8 MiB。不支持 ZIP64、加密、分卷、符号链接，不检查压缩内容是否完整。'],
+  privacy: ['Names and file comments are converted locally. File data is copied as compressed slices. No file upload, analytics, or saved history. Close the tab to discard your selections.', '名称和文件备注在本地转换，文件数据按原压缩块复制。不上传文件、不做访问统计、不保存历史。关闭标签页即清除本次选择。'],
+  support: ['Correctly tagged Unicode names are kept. For legacy names, A and B are previews. Choose either one, or use the row menu for another encoding. This cannot restore names already replaced by question marks.', '已正确标记的 Unicode 名称会保留。旧编码可在 A、B 两栏中选择，也可在每行菜单里选择其他编码。已经变成问号的原始名称无法还原。'],
+  offline: ['Offline download ↗', '下载离线版 ↗'],
+  one: ['Please choose one ZIP at a time.', '一次请选择一个 ZIP 文件。'],
+  override: ['Selected', '已选'],
+  cancel: ['Cancel', '取消'],
+  noUpload: ['Reading locally', '正在本机读取']
+};
+const codeNames = {
+ 'utf-8':'UTF-8', gb18030:'GB18030 / GBK', shift_jis:'Shift_JIS', big5:'Big5',
+ 'euc-kr':'EUC-KR', cp437:'CP437', 'windows-1252':'Windows-1252'
+};
+let zh = navigator.language.toLowerCase().startsWith('zh');
+const t = k => (labels[k] || labels.unsupported)[zh ? 1 : 0];
+const sizeText = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KiB' : (n / 1048576).toFixed(1) + ' MiB';
+const cell = (tag, cls, s) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (s != null) n.textContent = s;
+  return n;
+};
+const nameSpan = s => {
+  const span = cell('bdi', 'path', s);
+  span.setAttribute('dir', 'auto');
+  return span;
+};
+let current = null, options = {}, report = null, job = null;
+let page = 0, sent = false;
+const perPage = 32;
+function menu(el, selected, allowEmpty = false) {
+  el.replaceChildren();
+  if (allowEmpty) el.add(new Option(t('choose'), ''));
+  for (const c of choices) el.add(new Option(codeNames[c], c));
+  el.value = selected;
+}
+function translate() {
+  document.documentElement.lang = zh ? 'zh-CN' : 'en';
+  document.title = 'ZipName Lab · ' + t('title');
+  $('lang').textContent = zh ? 'English' : '中文';
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
+  for (const id of ['prev','next','left','right','find']) $(id).setAttribute('aria-label',t(id === 'find' ? 'search' : id));
+  $('find').placeholder = t('search');
+  $('board').setAttribute('aria-label', zh ? '文件名对照' : 'Filename comparison');
+  render();
+}
+function alertError(e) {
+  $('error').hidden = false;
+  $('error').textContent = t(e.code) + (e.entry ? ' (#' + e.entry + ')' : '');
+}
+function downloadBlob(blob, name) {
+  const link = document.createElement('a'), url = URL.createObjectURL(blob);
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function changePick(id, code) {
+  options.overrides[id] = code;
+  refresh();
+}
+
+function makeRow(r) {
+  const item = current.zip.entries[r.id - 1];
+  const row = cell('div', 'row');
+  row.dataset.entry = r.id;
+  row.append(cell('span', 'id', String(r.id).padStart(2,'0')));
+  if (r.locked) {
+    const fixed = cell('div','fixed');
+    fixed.append(cell('span','','✓'),nameSpan(r.name));
+    row.append(fixed, cell('span','source', r.source));
+    if (r.comment) { const note = cell('span','alt','✎ '); note.append(nameSpan(r.comment)); row.append(note); }
+  } else {
+    const a = $('left').value, b = $('right').value;
+    for (const [code, side] of [[a,'A'], [b,'B']]) {
+      const active = r.source === code;
+      const handler = cell('button','name' + (active ? ' on' : ''));
+      const s = candidate(item, code);
+      const c = item.commentText ?? optional(item.comment, code);
+      handler.type = 'button';
+      handler.disabled = s == null || c == null;
+      handler.setAttribute('aria-pressed',String(active));
+      handler.title = codeNames[code];
+      handler.dataset.encoding = code;
+      const lines = cell('span', 'lines');
+      lines.append(nameSpan(s ?? t('invalid')));
+      if (item.comment.length) { const sub = cell('small','','✎ '); sub.append(nameSpan(c ?? t('invalid'))); lines.append(sub); }
+      handler.append(cell('span','letter',active ? '✓' : side), lines);
+      handler.addEventListener('click', () => changePick(r.id, code));
+      row.append(handler);
+    }
+    const d = cell('div','decision'), codes = cell('select');
+    codes.setAttribute('aria-label', t('override') + ' #' + r.id);
+    menu(codes,r.source,true);
+    codes.onchange = () => changePick(r.id, codes.value);
+    d.append(codes);
+    row.append(d);
+    if (r.name && ![a,b].includes(r.source)) {
+      const note = cell('span','alt',t('override') + ' · ');
+      note.append(nameSpan(r.name));
+      if (r.comment) note.append(' ✎ ', nameSpan(r.comment));
+      row.append(note);
+    }
+  }
+  if (r.issue && r.issue !== 'choose') row.append(cell('span','why',t(r.issue)));
+  return row;
+}
+function render() {
+  $('board').hidden = !current;
+  if (!current) return;
+  const { zip, demo, name } = current;
+  const { rows, blocked } = report;
+  $('name').textContent = name;
+  $('stats').textContent = rows.length + ' ' + t('files') + ' · ' + sizeText(zip.file.size);
+  $('badge').textContent = t(demo ? 'demo' : 'yours');
+  $('sample').textContent = t(demo ? 'download' : 'sample');
+  $('toggle').textContent = t(demo ? 'compare' : 'change');
+  const needsChoice = rows.some(r => !r.locked);
+  $('tools').hidden = !needsChoice;
+  $('toggle').hidden = !needsChoice;
+  $('step').textContent = t(needsChoice ? 'step' : rows.length ? 'locked' : 'empty');
+  $('filter').hidden = rows.length <= 8;
+  const str = $('find').value.toLowerCase().trim();
+  const shown = rows.filter(r => {
+    if ($('pending').checked && !r.issue) return false;
+    if (!str) return true;
+    const e = zip.entries[r.id - 1];
+    return [r.name,candidate(e,$('left').value),candidate(e,$('right').value)].some(v => v?.toLowerCase().includes(str));
+  });
+  const total = Math.ceil(shown.length / perPage);
+  page = Math.max(0,Math.min(total - 1,page));
+  $('pages').hidden = total <= 1;
+  $('page').textContent = (page + 1) + ' / ' + total;
+  $('prev').disabled = page === 0;
+  $('next').disabled = page + 1 >= total;
+  $('rows').replaceChildren(...shown.slice(page * perPage, (page + 1) * perPage).map(makeRow));
+  if (!shown.length && rows.length) $('rows').append(cell('p','empty',t('none')));
+  $('save').disabled = !!blocked || !rows.length || !!job;
+  $('ready').textContent = !rows.length ? t('empty') : blocked ? blocked + ' ' + t('unresolved') : t(sent ? 'done' : 'ready');
+  $('detail').textContent = t(blocked ? 'review' : sent ? 'saved' : 'detail');
+}
+function refresh() {
+  if (!current) return;
+  sent = false;
+  const active = document.activeElement;
+  const old = active.closest('.row')?.dataset.entry, code = active.dataset.encoding;
+  report = plan(current.zip, options);
+  render();
+  if (old && active.tagName !== 'BODY') {
+    const row = $('rows').querySelector('[data-entry="' + old + '"]');
+    const next = row?.querySelector(code ? '[data-encoding="' + code + '"]' : 'select');
+    next?.focus({ preventScroll: true });
+  }
+}
+function clearFile() {
+  job?.abort();
+  job = null;
+  current = report = null;
+  options = { encoding: '', overrides: {} };
+  $('file').value = ''; $('find').value = ''; $('pending').checked = false;
+  $('progress').hidden = $('error').hidden = true;
+  $('progress').replaceChildren();
+  $('name').textContent = $('stats').textContent = '';
+  $('rows').replaceChildren(); page = 0;
+  render();
+}
+async function loadFile(blob, name, demo = false) {
+  clearFile();
+  const controller = new AbortController();
+  job = controller;
+  const note = cell('span','',t('busy')), cancel = cell('button','link',t('cancel'));
+  cancel.onclick = () => { clearFile(); $('open').focus(); };
+  $('progress').replaceChildren(note,document.createTextNode('  '),cancel);
+  $('progress').hidden = false;
+  try {
+    const zip = await inspect(blob, { signal: controller.signal, onProgress: (n, all) => {
+      if (job === controller) note.textContent = t('busy') + ' ' + n + '/' + all;
+    } });
+    if (job !== controller) return;
+    current = { zip, name, demo };
+    if (demo) {
+      $('left').value = 'gb18030'; $('right').value = 'shift_jis';
+      options.overrides = { 1:'gb18030', 2:'shift_jis' };
+    }
+    job = null;
+    refresh();
+  } catch (e) {
+    if (job === controller) { job = null; alertError(e); }
+  } finally {
+    if (!job) $('progress').hidden = true;
+  }
+}
+const demoArchive = () => loadFile(example(), 'mixed-names.zip', true);
+$('open').onclick = () => $('file').click();
+$('file').onchange = () => {
+  const file = $('file').files[0];
+  if (file) loadFile(file, file.name);
+};
+$('lang').onclick = () => { zh = !zh; translate(); };
+$('sample').onclick = () => current?.demo ? downloadBlob(example(),'mixed-names.zip') : demoArchive();
+$('clear').onclick = () => {
+  clearFile();
+  $('progress').hidden = false;
+  const btn = cell('button','link',t('sample'));
+  btn.onclick = demoArchive;
+  $('progress').replaceChildren(btn); $('open').focus();
+};
+$('save').onclick = () => {
+  if (job || !current || !report?.rows.length || report.blocked) return;
+  try {
+    const copy = rewrite(current.zip, options);
+    downloadBlob(copy,current.name.replace(/\.zip$/i,'') + '-utf8.zip');
+    sent = true; render();
+  } catch (e) { alertError(e); }
+};
+for (const key of ['left','right']) {
+  const side = $(key), other = $(key === 'left' ? 'right' : 'left');
+  menu(side, key === 'left' ? 'gb18030' : 'shift_jis');
+  side.onchange = () => {
+    if (other.value === side.value) other.value = choices.find(code => code !== side.value);
+    render();
+  };
+  $('all-' + key).onclick = () => { options = {encoding:side.value,overrides:{}}; refresh(); };
+}
+$('reset').onclick = () => { options = {encoding:'',overrides:{}}; refresh(); };
+$('pending').onchange = $('find').oninput = () => { page = 0; render(); };
+for (const delta of [-1,1]) $(delta < 0 ? 'prev' : 'next').onclick = () => {
+  page += delta; render(); $('filter').scrollIntoView({block:'start'});
+};
+let dragDepth = 0;
+window.addEventListener('dragenter', e => {
+  e.preventDefault();
+  if (++dragDepth === 1) document.body.classList.add('drag');
+});
+window.addEventListener('dragleave', () => {
+  dragDepth = Math.max(0,dragDepth - 1);
+  if (!dragDepth) document.body.classList.remove('drag');
+});
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  dragDepth = 0; document.body.classList.remove('drag');
+  const files = e.dataTransfer.files;
+  if (files.length !== 1) return alertError({code:'one'});
+  loadFile(files[0],files[0].name);
+});
+translate();
+demoArchive();
+
+})();</script>
+</body>
+</html>
