@@ -1,5 +1,7 @@
-import { inspect, plan, rewrite, choices, candidate, optional } from './archive.mjs';
-import { example } from './sample.mjs';
+import { inspect, plan, rewrite, choices } from './archive.mjs';
+import { example, collection } from './sample.mjs';
+import { japanese } from './ja.mjs';
+import { compare, matching, picker } from './review.mjs';
 
 const $ = id => document.getElementById(id);
 const labels = {
@@ -14,13 +16,24 @@ const labels = {
   sample: ['Try the sample', '试试示例'],
   download: ['Get original ZIP ↓', '下载原始示例 ↓'],
   step: ['Pick the readable name in each row', '每行选一个能看懂的名字'],
-  compare: ['Two encodings in one demo ZIP', '示例里有两种编码'],
+  compare: ['Picks filled in for you. Reset to try it yourself.', '示例已选好，点「重置选择」自己试试。'],
+  remainingAction: ['Show all to review', '查看全部待确认项'],
+  doneArea: ['All {n} entries ready', '全部 {n} 项已确认'],
   change: ['Switching views keeps your picks', '切换对照编码会保留已选结果'],
-  apply: ['Use for all', '全部选用'],
+  apply: ['Fill {n}', '填入 {n} 项'],
+  undo: ['Undo', '撤销'],
+  redo: ['Redo', '重做'],
+  larger: ['Try 72 files', '试试 72 个文件'],
+  smaller: ['3-file demo', '三项示例'],
+  unfilter: ['Clear filters', '清除筛选'],
+  matches: ['{n} of {total} entries', '匹配 {n} / {total} 项'],
+  quick: ['Find by folder', '按目录搜索'],
+  batch: ['Fill applies to readable, unpicked matches on all pages. Your existing picks stay in place.', '仅填入筛选结果中能解码且尚未选择的项，含其他页。保留你已有的选择。'],
+  bulkDemo: ['Search for 资料/ and fill A. Clear the filter, then fill B.', '搜「资料/」填入 A，清除筛选后填入 B。'],
   reset: ['Reset picks', '重置选择'],
   choose: ['Pick a name', '请选择编码'],
   pending: ['Needs review', '只看待确认项'],
-  search: ['Filter by filename', '按文件名筛选'],
+  search: ['Find a folder or filename', '查找目录或文件名'],
   left: ['Encoding A', '对照编码 A'],
   right: ['Encoding B', '对照编码 B'],
   pages: ['Pages', '页数'],
@@ -30,7 +43,7 @@ const labels = {
   ready: ['Ready to save', '可以另存了'],
   done: ['Download requested', '已请求浏览器下载'],
   detail: ['File contents stay byte-for-byte the same.', '只处理名称和相关目录信息，文件内容原样保留。'],
-  locked: ['Already readable', '无需修改'],
+  locked: ['Names already marked or ASCII', '已有编码或使用 ASCII'],
   saved: ['Check your downloads. The original was left alone.', '请查看浏览器下载列表，原压缩包保持不变。'],
   busy: ['Reading directory…', '正在读取文件目录…'],
   unsupported: ['Could not read this file. Try an ordinary ZIP.', '无法读取该文件，请选取普通 ZIP 文件。'],
@@ -68,8 +81,10 @@ const codeNames = {
  'utf-8':'UTF-8', gb18030:'GB18030 / GBK', shift_jis:'Shift_JIS', big5:'Big5',
  'euc-kr':'EUC-KR', cp437:'CP437', 'windows-1252':'Windows-1252'
 };
-let zh = navigator.language.toLowerCase().startsWith('zh');
-const t = k => (labels[k] || labels.unsupported)[zh ? 1 : 0];
+const locale = navigator.language.toLowerCase().split('-')[0];
+let language = locale === 'zh' ? 'zh-CN' : locale === 'ja' ? 'ja' : 'en';
+const t = k => language === 'ja' ? (japanese[k] || japanese.unsupported)
+  : (labels[k] || labels.unsupported)[language === 'zh-CN' ? 1 : 0];
 const sizeText = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KiB' : (n / 1048576).toFixed(1) + ' MiB';
 const cell = (tag, cls, s) => {
   const n = document.createElement(tag);
@@ -82,7 +97,8 @@ const nameSpan = s => {
   span.setAttribute('dir', 'auto');
   return span;
 };
-let current = null, options = {}, report = null, job = null;
+let current = null, options = picker(), report = null, job = null;
+let sides = [], batches = [];
 let page = 0, sent = false;
 const perPage = 32;
 function menu(el, selected, allowEmpty = false) {
@@ -92,13 +108,13 @@ function menu(el, selected, allowEmpty = false) {
   el.value = selected;
 }
 function translate() {
-  document.documentElement.lang = zh ? 'zh-CN' : 'en';
+  document.documentElement.lang = language;
   document.title = 'ZipName Lab · ' + t('title');
-  $('lang').textContent = zh ? 'English' : '中文';
+  $('lang').value = language;
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
   for (const id of ['prev','next','left','right','find']) $(id).setAttribute('aria-label',t(id === 'find' ? 'search' : id));
   $('find').placeholder = t('search');
-  $('board').setAttribute('aria-label', zh ? '文件名对照' : 'Filename comparison');
+  $('board').setAttribute('aria-label', t('step'));
   render();
 }
 function alertError(e) {
@@ -115,8 +131,7 @@ function downloadBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 function changePick(id, code) {
-  options.overrides[id] = code;
-  refresh();
+  if (options.change([id], code)) refresh();
 }
 
 function makeRow(r) {
@@ -134,8 +149,7 @@ function makeRow(r) {
     for (const [code, side] of [[a,'A'], [b,'B']]) {
       const active = r.source === code;
       const handler = cell('button','name' + (active ? ' on' : ''));
-      const s = candidate(item, code);
-      const c = item.commentText ?? optional(item.comment, code);
+      const { name: s, comment: c } = sides[side === 'A' ? 0 : 1].values[r.id - 1];
       handler.type = 'button';
       handler.disabled = s == null || c == null;
       handler.setAttribute('aria-pressed',String(active));
@@ -173,19 +187,58 @@ function render() {
   $('stats').textContent = rows.length + ' ' + t('files') + ' · ' + sizeText(zip.file.size);
   $('badge').textContent = t(demo ? 'demo' : 'yours');
   $('sample').textContent = t(demo ? 'download' : 'sample');
-  $('toggle').textContent = t(demo ? 'compare' : 'change');
+  $('larger').hidden = !demo;
+  $('larger').textContent = t(demo === 'bulk' ? 'smaller' : 'larger');
+  $('toggle').textContent = t(demo === 'bulk' ? 'bulkDemo' : demo ? 'compare' : 'change');
   const needsChoice = rows.some(r => !r.locked);
   $('tools').hidden = !needsChoice;
   $('toggle').hidden = !needsChoice;
   $('step').textContent = t(needsChoice ? 'step' : rows.length ? 'locked' : 'empty');
-  $('filter').hidden = rows.length <= 8;
-  const str = $('find').value.toLowerCase().trim();
-  const shown = rows.filter(r => {
-    if ($('pending').checked && !r.issue) return false;
-    if (!str) return true;
-    const e = zip.entries[r.id - 1];
-    return [r.name,candidate(e,$('left').value),candidate(e,$('right').value)].some(v => v?.toLowerCase().includes(str));
+  $('filter').hidden = demo !== 'bulk' && (demo || rows.length <= 1);
+  const keys = ['left', 'right'];
+  sides = keys.map((key, i) => {
+    const code = $(key).value;
+    return sides[i]?.code === code ? sides[i] : compare(zip, code);
   });
+  const query = $('find').value, pending = $('pending').checked;
+  const { shown, picks } = matching(rows, sides, query, pending);
+  batches = picks;
+  $('count').textContent = t('matches').replace('{n}', shown.length).replace('{total}', rows.length);
+  $('unfilter').hidden = !(query || pending);
+  $('undo').disabled = !options.canUndo;
+  $('redo').disabled = !options.canRedo;
+  $('reset').disabled = !rows.some(row => !row.locked && row.source);
+  $('scope').hidden = !needsChoice || $('filter').hidden;
+  $('scope').textContent = t('batch');
+  const more = $('remaining-action');
+  $('progress-bar').hidden = rows.length <= 8;
+  $('remaining').textContent = blocked ? blocked + ' ' + t('unresolved')
+    : sent ? t('done') : t('doneArea').replace('{n}', rows.length);
+  more.textContent = t(blocked ? 'remainingAction' : 'save');
+  more.className = blocked ? 'link' : 'solid';
+  keys.forEach((key, i) => {
+    const btn = $('all-' + key);
+    btn.textContent = t('apply').replace('{n}', picks[i].length);
+    btn.disabled = !picks[i].length;
+    btn.hidden = $('filter').hidden && !picks.some(list => list.length);
+    btn.setAttribute('aria-label', btn.textContent + ' · ' + codeNames[sides[i].code]);
+  });
+  const shortcuts = [...new Set(sides.flatMap(s => s.shortcuts))];
+  $('quick').replaceChildren();
+  $('quick').hidden = !needsChoice || !shortcuts.length || !!query;
+  if (!$('quick').hidden) {
+    $('quick').append(cell('span', '', t('quick')));
+    for (const name of shortcuts) {
+      const btn = cell('button', 'folder-choice');
+      btn.type = 'button';
+      btn.append(nameSpan(name));
+      btn.onclick = () => {
+        $('find').value = name;
+        page = 0; render(); $('find').focus({ preventScroll: true });
+      };
+      $('quick').append(btn);
+    }
+  }
   const total = Math.ceil(shown.length / perPage);
   page = Math.max(0,Math.min(total - 1,page));
   $('pages').hidden = total <= 1;
@@ -215,7 +268,9 @@ function clearFile() {
   job?.abort();
   job = null;
   current = report = null;
-  options = { encoding: '', overrides: {} };
+  options = picker(); sides = []; batches = []; sent = false;
+  $('quick').replaceChildren(); $('count').textContent = '';
+  $('remaining').textContent = $('ready').textContent = '';
   $('file').value = ''; $('find').value = ''; $('pending').checked = false;
   $('progress').hidden = $('error').hidden = true;
   $('progress').replaceChildren();
@@ -239,7 +294,7 @@ async function loadFile(blob, name, demo = false) {
     current = { zip, name, demo };
     if (demo) {
       $('left').value = 'gb18030'; $('right').value = 'shift_jis';
-      options.overrides = { 1:'gb18030', 2:'shift_jis' };
+      if (demo !== 'bulk') options = picker({ 1:'gb18030', 2:'shift_jis' });
     }
     job = null;
     refresh();
@@ -255,8 +310,9 @@ $('file').onchange = () => {
   const file = $('file').files[0];
   if (file) loadFile(file, file.name);
 };
-$('lang').onclick = () => { zh = !zh; translate(); };
-$('sample').onclick = () => current?.demo ? downloadBlob(example(),'mixed-names.zip') : demoArchive();
+$('lang').onchange = () => { language = $('lang').value; translate(); };
+$('sample').onclick = () => current?.demo ? downloadBlob(current.zip.file, current.name) : demoArchive();
+$('larger').onclick = () => current?.demo === 'bulk' ? demoArchive() : loadFile(collection(), 'two-folders.zip', 'bulk');
 $('clear').onclick = () => {
   clearFile();
   $('progress').hidden = false;
@@ -279,9 +335,26 @@ for (const key of ['left','right']) {
     if (other.value === side.value) other.value = choices.find(code => code !== side.value);
     render();
   };
-  $('all-' + key).onclick = () => { options = {encoding:side.value,overrides:{}}; refresh(); };
+  $('all-' + key).onclick = () => {
+    const i = key === 'left' ? 0 : 1;
+    if (current && options.change(batches[i], sides[i].code)) refresh();
+  };
 }
-$('reset').onclick = () => { options = {encoding:'',overrides:{}}; refresh(); };
+for (const op of ['reset','undo','redo']) {
+  $(op).onclick = () => { if (options[op]()) refresh(); };
+}
+$('remaining-action').onclick = () => {
+  if (!current) return;
+  if (!report.blocked) { $('save').click(); return; }
+  $('find').value = ''; $('pending').checked = true;
+  page = 0; render();
+  const first = $('rows').querySelector('select, button:enabled');
+  (first || $('find')).focus({ preventScroll: true });
+};
+$('unfilter').onclick = () => {
+  $('find').value = ''; $('pending').checked = false;
+  page = 0; render(); $('find').focus({ preventScroll: true });
+};
 $('pending').onchange = $('find').oninput = () => { page = 0; render(); };
 for (const delta of [-1,1]) $(delta < 0 ? 'prev' : 'next').onclick = () => {
   page += delta; render(); $('filter').scrollIntoView({block:'start'});

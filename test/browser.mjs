@@ -12,7 +12,7 @@ const pageURL = new URL('../docs/index.html', import.meta.url).href;
 async function exercise(locale, width) {
   const ctx = await browser.newContext({ locale, hasTouch: true, offline: !webkit, viewport: { width, height: 835 }, acceptDownloads: true });
   const p = await ctx.newPage(), errors = [];
-  const zh = locale.startsWith('zh');
+  const zh = locale.startsWith('zh'), ja = locale.startsWith('ja');
   p.setDefaultTimeout(7000);
   await p.route(/^https?:/, r => { errors.push('outside request'); r.abort(); });
   p.on('pageerror', e => errors.push(e.message));
@@ -20,13 +20,13 @@ async function exercise(locale, width) {
   await p.waitForSelector('.row');
   assert.equal(await p.locator('.row').count(), 3);
   assert.equal(await p.isEnabled('#save'), true);
-  assert.equal(await p.locator('html').getAttribute('lang'), zh ? 'zh-CN' : 'en');
+  assert.equal(await p.locator('html').getAttribute('lang'), zh ? 'zh-CN' : ja ? 'ja' : 'en');
   const snap = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 &&
     [...document.querySelectorAll('button,select')].every(el => el.getBoundingClientRect().right <= innerWidth + 1));
   assert(await snap());
   if (process.argv.includes('--screenshots') && width >= 1000) {
     fs.mkdirSync('assets', {recursive:true});
-    await p.screenshot({ path: 'assets/preview-' + (zh ? 'zh' : 'en') + '.png', fullPage: true });
+    await p.screenshot({ path: 'assets/preview-' + (zh ? 'zh' : ja ? 'ja' : 'en') + '.png', fullPage: true });
   }
   if (!webkit) {
     const [demo] = await Promise.all([p.waitForEvent('download'), p.click('#sample')]);
@@ -36,7 +36,7 @@ async function exercise(locale, width) {
   assert(await p.isDisabled('#save'));
   const first = p.locator('[data-entry="1"]');
   await first.locator('[data-encoding=gb18030]').click();
-  await p.click('#lang');
+  await p.selectOption('#lang', zh ? 'ja' : ja ? 'en' : 'zh-CN');
   assert.equal(await first.locator('.on').count(),1);
   await p.click('[data-entry="2"] [data-encoding=shift_jis]');
   await p.selectOption('#left','big5');
@@ -78,5 +78,5 @@ async function exercise(locale, width) {
   await ctx.close();
 }
 try {
-  for (const [locale,width] of [['en-US',1280], ['zh-CN',1180], ['en-US',320], ['zh-CN',390]]) await exercise(locale,width);
+  for (const [locale,width] of [['en-US',1280], ['zh-CN',1180], ['ja-JP',1180], ['en-US',320], ['zh-CN',390], ['ja-JP',320]]) await exercise(locale,width);
 } finally { await browser.close(); }

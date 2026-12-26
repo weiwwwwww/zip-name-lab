@@ -2,7 +2,7 @@
 
 Compare two interpretations of a ZIP filename, pick the readable one per entry, and save a UTF-8 copy. A single offline HTML file and a Node CLI share the same code. No dependencies.
 
-[**Try the mixed-language demo**](https://weiwwwwww.github.io/zip-name-lab/) · [Download the offline HTML](https://github.com/weiwwwwww/zip-name-lab/releases/latest/download/zip-name-lab.html) · [中文说明](README.zh-CN.md)
+[**Try the mixed-language demo**](https://weiwwwwww.github.io/zip-name-lab/) · [Download the offline HTML](https://github.com/weiwwwwww/zip-name-lab/releases/latest/download/zip-name-lab.html) · [中文说明](README.zh-CN.md) · [日本語](README.ja.md)
 
 ![ZipName Lab showing GB18030 for a Chinese filename and Shift_JIS for a Japanese filename](assets/preview-en.png)
 
@@ -22,6 +22,20 @@ The second path starts with `95 5c`, the Shift_JIS bytes for 表. Splitting on t
 3. Save a new ZIP. Check the names and open the files before setting your original aside.
 
 The demo is generated in the browser from three small, fictional text files. To work offline, download the HTML from Releases and open it directly. File processing uses local Blob slices. The application makes no upload or analytics requests. Only the hosted page request and links you deliberately follow contact the web.
+
+## Try a 72-file repair in two batches
+
+Select **Try 72 files**. The archive contains two folders, each longer than one page. Both encodings produce plausible characters for some of the names.
+
+1. Choose the **资料/** search shortcut. Check the match count of 36 and the names in A. Hit **Fill 36** next to GB18030.
+2. Choose **Clear filters**. The 36 filenames you just picked stay selected. Check **表紙/** in B, then fill the remaining 36 with Shift_JIS.
+3. Try **Undo** and **Redo**. A single click rolls back or restores the whole batch. Save when the entire archive is ready.
+
+Search looks for text anywhere in the two previews and in existing selections. Folder shortcuts fill this search box. Check the match count because similar names in other paths can match. Fill spans every matched page and skips previous choices, locked entries and invalid previews. Use a row to change just one pick. Even a hidden conflict blocks saving. History stays in memory for this archive only, up to 50 actions or 60,000 changed rows.
+
+For dense archives of at least 128 entries, the browser can read the compressed region into a single window of up to 16 MiB. This avoids thousands of small reads. Other archives still use slices for each compressed file. Neither path inflates the contents.
+
+The interface follows your browser's preferred language. Use the language menu to switch between English, Chinese and Japanese.
 
 ## Terminal
 
@@ -59,7 +73,7 @@ node --test test/*.test.mjs
 node build.mjs
 ```
 
-The build produces `docs/index.html` using only Node built-ins. The tests include mixed encodings, UTF-8 and Unicode extras, DEFLATE streams, optional data descriptors, duplicate paths, and a second conversion of the output. For optional UI checks, provide `playwright-core` with Chrome installed and run `node test/browser.mjs chrome`. Supported test channels also include `msedge` and `webkit`. Browser downloads are checked on Chrome and Edge.
+The build produces `docs/index.html` using only Node built-ins. The tests include mixed encodings, UTF-8 and Unicode extras, DEFLATE streams, optional data descriptors, duplicate paths, and a second conversion of the output. For optional UI checks, provide `playwright-core` with Chrome installed and run `node test/browser.mjs chrome`. Supported test channels also include `msedge` and `webkit`. Run `node test/batch-browser.mjs chrome` for the 72-file workflow. Browser downloads are checked on Chrome and Edge.
 
 [ZIP format specification](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT) · [Web encoding standard](https://encoding.spec.whatwg.org/)
 

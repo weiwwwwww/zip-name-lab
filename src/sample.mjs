@@ -10,6 +10,18 @@ export function example() {
     { raw: u.encode('Read me.txt'), text: 'ZipName Lab | Two text files from two different locales.\n' }
   ]);
 }
+// More than one page per folder for testing a filtered batch.
+export function collection() {
+  const prefixes = [chars('d7cac1cf2fb4bac8d5'), chars('955c8e862f82a482dd')];
+  return stored(Array.from({ length: 72 }, (_, i) => {
+    const suffix = '-' + String(i % 36 + 1).padStart(2, '0') + '.txt';
+    return {
+      raw: Uint8Array.from([...prefixes[i < 36 ? 0 : 1], ...u.encode(suffix)]),
+      text: 'Example file ' + (i + 1) + '\n'
+    };
+  }));
+}
+
 export function stored(records, tail = new Uint8Array()) {
   const local = [], central = [];
   let pos = 0, size = 0;

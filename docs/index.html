@@ -119,13 +119,49 @@ summary{padding:7px 0}
  .bottom{margin:10px 2px 0}#filter input{max-width:100%}
 }
 @media(max-width:390px){.brand{font-size:19px}.brand svg{width:30px;margin-right:6px}nav{gap:8px;font-size:13px}.wrap{width:94%}.tag{font-size:11px}.row{padding:11px 10px}}
+
+/* Small screens keep the filter, match count and fill buttons together. */
+#lang{border:0;min-height:36px;padding:4px 2px;background:transparent}
+:lang(ja) h1{font-size:clamp(28px,3.2vw,40px);letter-spacing:-.025em;line-height:1.3}
+:lang(ja) h2{font-size:19px;letter-spacing:0}
+#toggle{min-width:0;max-width:49%}
+.actions,.moves,#quick{display:flex;align-items:center;gap:5px 16px;flex-wrap:wrap}
+.moves{margin-left:auto}
+.moves button{white-space:nowrap;font-size:13px}
+#reset{margin:0}
+#filter{justify-content:flex-start;gap:8px 16px;margin-bottom:12px}
+#filter input[type=search]{width:min(320px,100%);min-width:0}
+#filter label{cursor:pointer}
+#count{margin-left:auto;color:var(--soft);font-variant-numeric:tabular-nums}
+#unfilter{font-size:13px}
+#quick{flex:1 1 100%;min-width:0;gap:6px}
+#quick>span{font-size:13px;color:var(--soft);margin-right:3px}
+.folder-choice{max-width:100%;border:1px solid #dce4da;background:#fffefa;padding:4px 10px;min-height:32px;font-size:13px;text-align:left}
+.folder-choice:hover{background:var(--lime)}
+#scope{font-size:13px;line-height:1.55;color:var(--soft);padding:0 25px 12px;margin-top:-9px}
+#tools .secondary:enabled{background:#e2f7ae;border-color:#b8d386}
+@media(max-width:920px){.moves{margin-left:0}}
+@media(max-width:790px){
+ #toggle{display:block;margin-top:6px;max-width:100%}
+ #scope{padding:0 15px 11px}
+ #filter{margin:4px 0 9px;gap:6px 12px}
+ #filter input[type=search]{width:100%}
+ .moves{width:100%;justify-content:flex-end;gap:4px 16px}
+ .actions{gap:6px 13px}
+ .actions .link,.moves button{min-height:36px}
+}
+@media(max-width:390px){#lang{font-size:13px}.actions .link{font-size:13px}.option button{padding-left:8px;padding-right:8px}}
+
+#progress-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 14px;background:#ecf2ec;padding:8px 24px;font-size:14px;font-weight:650}
+#progress-bar .solid{padding:7px 15px;font-size:14px;min-height:38px}
+@media(max-width:790px){#progress-bar{padding:8px 15px}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
   <div class="brand"><svg aria-hidden="true" width="35" height="35" viewBox="0 0 36 36"><rect x="1" y="1" width="34" height="34" rx="10" fill="#194139"/><g stroke="#e0fa92" stroke-width="3.5"><path d="M9 10.5h17L10 25h17" fill="none"/><path d="M14 3h4m0 4h4m-4 22h4m-8 4h4" stroke-width="2.5"/></g></svg>ZipName <span>Lab</span></div>
-  <nav><button id="lang" class="link" type="button">中文</button><i></i><a href="https://github.com/weiwwwwww/zip-name-lab" target="_blank" rel="noreferrer">GitHub ↗</a></nav>
+  <nav><select id="lang" aria-label="Language · 语言 · 言語"><option value="en">English</option><option value="zh-CN">中文</option><option value="ja">日本語</option></select><i></i><a href="https://github.com/weiwwwwww/zip-name-lab" target="_blank" rel="noreferrer">GitHub ↗</a></nav>
 </header>
 <main>
 <section class="hero" aria-labelledby="main-title">
@@ -155,15 +191,29 @@ summary{padding:7px 0}
 <section id="board" hidden aria-label="Archive">
   <div class="info">
    <div class="fileinfo"><span class="tag" id="badge">DEMO</span><strong id="name"></strong><span id="stats"></span></div>
-   <div class="actions"><button type="button" class="link" id="sample"></button><button type="button" class="link" id="clear" data-t="clear">Clear</button></div>
+   <div class="actions"><button type="button" class="link" id="larger" data-t="larger"></button><button type="button" class="link" id="sample"></button><button type="button" class="link" id="clear" data-t="clear">Clear</button></div>
   </div>
   <div class="instructions"><h2 id="step" data-t="step">Pick the readable name in each row</h2><span id="toggle"></span></div>
+  <div id="filter" hidden>
+   <input type="search" id="find" autocomplete="off" spellcheck="false" maxlength="256">
+   <label><input type="checkbox" id="pending"><span data-t="pending">Needs a choice</span></label>
+   <span id="count" role="status"></span><button type="button" id="unfilter" class="link" data-t="unfilter" hidden></button>
+   <div id="quick" hidden></div>
+  </div>
   <div id="tools">
    <div class="option"><span class="letter">A</span><select id="left"></select><button type="button" id="all-left" class="secondary" data-t="apply">Use for all</button></div>
    <div class="option"><span class="letter">B</span><select id="right"></select><button type="button" id="all-right" class="secondary" data-t="apply">Use for all</button></div>
-   <button id="reset" class="link" data-t="reset" type="button">Reset picks</button>
+   <div class="moves">
+    <button id="undo" class="link" data-t="undo" type="button" disabled></button>
+    <button id="redo" class="link" data-t="redo" type="button" disabled></button>
+    <button id="reset" class="link" data-t="reset" type="button">Reset picks</button>
+   </div>
   </div>
-  <div id="filter" hidden><input type="search" id="find" autocomplete="off"><label><input type="checkbox" id="pending"><span data-t="pending">Needs a choice</span></label></div>
+  <p id="scope" hidden></p>
+  <div id="progress-bar" hidden>
+    <span id="remaining" aria-live="polite"></span>
+    <button type="button" id="remaining-action"></button>
+  </div>
   <div id="rows"></div>
   <div id="pages" hidden><button class="secondary" id="prev">←</button><span id="page"></span><button class="secondary" id="next">→</button></div>
   <div class="save">
@@ -176,7 +226,7 @@ summary{padding:7px 0}
 </section>
 <div class="bottom">
  <details><summary data-t="how">How it works &amp; limits</summary><p data-t="limits"></p><p data-t="privacy"></p><p data-t="support"></p></details>
- <div class="meta"><a id="offline" href="https://github.com/weiwwwwww/zip-name-lab/releases/latest" target="_blank" rel="noreferrer" data-t="offline">Offline download ↗</a><span>v1.0.0</span></div>
+ <div class="meta"><a id="offline" href="https://github.com/weiwwwwww/zip-name-lab/releases/latest" target="_blank" rel="noreferrer" data-t="offline">Offline download ↗</a><span>v1.1.0</span></div>
 </div>
 </main>
 </div>
@@ -209,6 +259,7 @@ function decode(a, code) {
   return decoders.get(code).decode(a);
 }
 function optional(a, code) {
+  if (!code) return null;
   try { return decode(a, code); } catch { return null; }
 }
 class ZipError extends Error {
@@ -318,15 +369,16 @@ function readEntries(dir) {
   return entries;
 }
 
-async function localEntry(file, entry, end) {
+async function localEntry(file, entry, end, packed) {
+  const read = (at, length) => packed ? packed.subarray(at, at + length) : bytes(file, at, length);
   const { id, raw, comment, offset, compressed, flags, method, head } = entry;
   check(offset + 30 + raw.length + compressed <= end, 'structure', id);
-  const local = await bytes(file, offset, 30);
+  const local = await read(offset, 30);
   check(u32(local, 0) === LOCAL && u16(local, 6) === flags && u16(local, 8) === method, 'mismatch', id);
   const n = u16(local, 26), x = u16(local, 28);
   const start = offset + 30 + n + x;
   check(n === raw.length && start + compressed <= end, 'structure', id);
-  const fields = await bytes(file, offset + 30, n + x);
+  const fields = await read(offset + 30, n + x);
   check(same(raw, fields.subarray(0, n)), 'mismatch', id);
   const localExtra = extras(fields.subarray(n), id, raw, comment);
   for (const key of ['name', 'comment']) {
@@ -336,7 +388,7 @@ async function localEntry(file, entry, end) {
   const triple = head.subarray(16, 28);
   if (flags & 8) {
     check(remainder === 12 || remainder === 16, 'structure', id);
-    const desc = await bytes(file, start + compressed, remainder);
+    const desc = await read(start + compressed, remainder);
     check(remainder !== 16 || u32(desc, 0) === 0x08074b50, 'mismatch', id);
     check(same(desc.subarray(remainder - 12), triple), 'mismatch', id);
   } else {
@@ -368,18 +420,24 @@ async function inspect(file, { signal, onProgress } = {}) {
   const entries = readEntries(dir);
   const order = entries.slice().sort((a, b) => a.offset - b.offset);
   check((order[0]?.offset ?? dir.start) === 0, 'structure');
-  // Bound concurrent reads on archives with thousands of small entries.
+  // Lots of tiny entries can otherwise cost tens of thousands of Blob reads.
+  // Keep the compressed region in one bounded window for dense archives only.
+  // Larger archives still use source slices, independent of uncompressed size.
+  const dense = order.length >= 128 && dir.start <= 16 * 1024 * 1024 && dir.start <= order.length * 8192;
+  abortIf(signal);
+  const packed = dense ? await bytes(file, 0, dir.start) : null;
   let extraBytes = 0;
   for (let i = 0; i < order.length; i += 24) {
+    if (packed && signal && i && i % 1536 === 0) await new Promise(resolve => setTimeout(resolve, 0));
     abortIf(signal);
     const group = order.slice(i, i + 24);
-    await Promise.all(group.map((entry, k) => localEntry(file, entry, order[i + k + 1]?.offset ?? dir.start)));
+    await Promise.all(group.map((entry, k) => localEntry(file, entry, order[i + k + 1]?.offset ?? dir.start, packed)));
     for (const e of group) extraBytes += e.localExtra.length;
     check(extraBytes <= limits.maxDirectory, 'limit');
     onProgress?.(Math.min(i + group.length, order.length), order.length);
   }
   abortIf(signal);
-  return { file, entries, order, end: dir.end };
+  return { file, entries, order, end: dir.end, packed };
 }
 function candidate(entry, code) {
   const text = entry.name ?? optional(entry.raw, code);
@@ -417,18 +475,23 @@ function conflicts(rows) {
     }
   }
 }
+// Use the same validation for previews and the final whole-archive plan.
+function preview(entry, code) {
+  const name = candidate(entry, code);
+  const comment = entry.commentText ?? optional(entry.comment, code);
+  let issue = '';
+  if (!entry.locked && !code) issue = 'choose';
+  else if (name == null || comment == null) issue = 'decode';
+  else if (pathProblem(name)) issue = 'path';
+  else if (enc.encode(name).length > 65535 || enc.encode(comment).length > 65535) issue = 'long';
+  return { name, comment, issue };
+}
+
 // An unmarked, non-ASCII name requires an explicit choice, even when valid in several encodings.
 function plan(zip, { encoding = '', overrides = {} } = {}) {
   const rows = zip.entries.map(e => {
     const code = e.locked ? '' : Object.hasOwn(overrides, e.id) ? overrides[e.id] : encoding;
-    const name = candidate(e, code);
-    const comment = e.commentText ?? optional(e.comment, code);
-    let issue = '';
-    if (!e.locked && !code) issue = 'choose';
-    else if (name == null || comment == null) issue = 'decode';
-    else if (pathProblem(name)) issue = 'path';
-    else if (enc.encode(name).length > 65535 || enc.encode(comment).length > 65535) issue = 'long';
-    return { id: e.id, name, source: e.locked ? e.source : code, comment, issue, locked: e.locked };
+    return { id: e.id, source: e.locked ? e.source : code, locked: e.locked, ...preview(e, code) };
   });
   conflicts(rows);
   const blocked = rows.filter(r => r.issue).length;
@@ -449,7 +512,8 @@ function rewrite(zip, selection = {}) {
     set16(central, 28, name.length); set16(central, 30, e.extra.data.length);
     set16(central, 32, comment.length); set32(central, 42, pos);
     headers.set(e, [central, name, e.extra.data, comment]);
-    parts.push(local, name, e.localExtra, zip.file.slice(e.start, e.end));
+    const body = zip.packed ? zip.packed.subarray(e.start, e.end) : zip.file.slice(e.start, e.end);
+    parts.push(local, name, e.localExtra, body);
     pos += 30 + name.length + e.localExtra.length + (e.end - e.start);
     check(pos < 0xffffffff, 'zip64');
   }
@@ -461,6 +525,13 @@ function rewrite(zip, selection = {}) {
   const end = zip.end.slice();
   set32(end, 12, pos - base); set32(end, 16, base);
   parts.push(end);
+  if (zip.packed && pos + end.length <= 32 * 1024 * 1024) {
+    // Avoid constructing a Blob out of more than a hundred thousand tiny parts.
+    const copy = new Uint8Array(pos + end.length);
+    let cursor = 0;
+    for (const part of parts) { copy.set(part, cursor); cursor += part.length; }
+    return new Blob([copy], { type: 'application/zip' });
+  }
   return new Blob(parts, { type: 'application/zip' });
 }
 
@@ -476,6 +547,18 @@ function example() {
     { raw: u.encode('Read me.txt'), text: 'ZipName Lab | Two text files from two different locales.\n' }
   ]);
 }
+// More than one page per folder for testing a filtered batch.
+function collection() {
+  const prefixes = [chars('d7cac1cf2fb4bac8d5'), chars('955c8e862f82a482dd')];
+  return stored(Array.from({ length: 72 }, (_, i) => {
+    const suffix = '-' + String(i % 36 + 1).padStart(2, '0') + '.txt';
+    return {
+      raw: Uint8Array.from([...prefixes[i < 36 ? 0 : 1], ...u.encode(suffix)]),
+      text: 'Example file ' + (i + 1) + '\n'
+    };
+  }));
+}
+
 function stored(records, tail = new Uint8Array()) {
   const local = [], central = [];
   let pos = 0, size = 0;
@@ -504,6 +587,174 @@ function stored(records, tail = new Uint8Array()) {
 
 
 
+// Cache only the two visible interpretations. Folder shortcuts use decoded names:
+// the trailing byte of a Shift_JIS character can itself be 0x5c.
+function compare(zip, code) {
+  if (!choices.includes(code)) throw new TypeError('Unknown encoding');
+  const folders = new Map();
+  const values = zip.entries.map(entry => {
+    const v = preview(entry, code);
+    if (!entry.locked && !v.issue) {
+      const slash = v.name.indexOf('/');
+      if (slash > 0 && slash <= 60) {
+        const dir = v.name.slice(0, slash + 1);
+        folders.set(dir, (folders.get(dir) || 0) + 1);
+      }
+    }
+    return v;
+  });
+  const shortcuts = [...folders.entries()].filter(([, n]) => n >= 2)
+    .sort((x, y) => y[1] - x[1]).slice(0, 3).map(([name]) => name);
+  return { code, values, shortcuts };
+}
+
+const plain = value => value?.normalize('NFC').toLowerCase();
+
+// Count and apply against exactly the same result set, across all pages.
+// A button never silently changes a previous choice, even a disputed one.
+function matching(rows, sides, search = '', pending = false) {
+  const query = plain(search.trim());
+  const picks = sides.map(() => []);
+  const shown = [];
+  for (const row of rows) {
+    if (pending && !row.issue) continue;
+    const k = row.id - 1;
+    if (query && !plain(row.name)?.includes(query) &&
+        !sides.some(s => plain(s.values[k].name)?.includes(query))) continue;
+    shown.push(row);
+    if (row.locked || row.issue !== 'choose') continue;
+    sides.forEach((side, i) => {
+      if (!side.values[k].issue) picks[i].push(row.id);
+    });
+  }
+  return { shown, picks };
+}
+
+// A move stores the affected IDs and old codes, never an archive or byte buffer.
+// History belongs to one file and is discarded with it.
+function picker(initial = {}) {
+  const overrides = { ...initial };
+  const past = [], future = [];
+  let weight = 0;
+  function apply(move, direction) {
+    for (const row of move) {
+      const id = row[0], value = row[direction];
+      if (value) overrides[id] = value;
+      else delete overrides[id];
+    }
+    return move.length;
+  }
+  function change(ids, code) {
+    if (code !== '' && !choices.includes(code)) throw new TypeError('Unknown encoding');
+    const move = [];
+    for (const id of ids) {
+      if (!Number.isSafeInteger(id) || id < 1) throw new TypeError('Bad entry number');
+      const old = overrides[id] || '';
+      if (old !== code) move.push([id, old, code]);
+    }
+    if (!move.length) return 0;
+    future.length = 0;
+    past.push(move);
+    weight += move.length;
+    while (past.length > 1 && (past.length > 50 || weight > 60000)) {
+      weight -= past.shift().length;
+    }
+    return apply(move, 2);
+  }
+  function step(redo) {
+    const move = (redo ? future : past).pop();
+    if (!move) return 0;
+    weight += redo ? move.length : -move.length;
+    (redo ? past : future).push(move);
+    return apply(move, redo ? 2 : 1);
+  }
+  return {
+    overrides, change,
+    reset: () => change(Object.keys(overrides).map(Number), ''),
+    undo: () => step(false), redo: () => step(true),
+    get canUndo() { return past.length > 0; },
+    get canRedo() { return future.length > 0; }
+  };
+}
+
+const japanese = {
+  local: 'お使いの端末で処理 · オフライン対応',
+  title: 'ZIPのファイル名の文字化けを直す',
+  intro: '2つの文字コードでファイル名を見比べ、UTF-8のコピーを保存できます。解凍もアップロードも不要です。',
+  open: 'ZIPを選ぶ',
+  drop: 'またはここにドロップ',
+  demo: 'サンプル',
+  yours: '端末内',
+  clear: '閉じる',
+  sample: 'サンプルを試す',
+  download: '元のZIPをダウンロード ↓',
+  step: '各行で正しく読める名前を選んでください',
+  compare: '選択済みの例です。リセットしてお試しください。',
+  remainingAction: '要確認の項目をすべて表示',
+  doneArea: '全{n}件を保存できます',
+  change: '比較する文字コードを変えても選択は残ります',
+  apply: '{n}件に適用',
+  undo: '元に戻す',
+  redo: 'やり直す',
+  larger: '72件で試す',
+  smaller: '3件の例に戻る',
+  unfilter: '絞り込みを解除',
+  matches: '{total}件中 {n}件',
+  quick: 'フォルダーで検索',
+  batch: '絞り込み結果の全ページで、変換できる未選択の項目だけに適用します。選択済みの項目は変わりません。',
+  bulkDemo: '「表紙/」で検索してBを適用し、絞り込みを解除してAを適用します。',
+  reset: '選択をリセット',
+  choose: '文字コードを選択',
+  pending: '要確認のみ',
+  search: 'フォルダー名・ファイル名で検索',
+  left: '文字コードA',
+  right: '文字コードB',
+  pages: 'ページ',
+  prev: '前のページ',
+  next: '次のページ',
+  save: 'UTF-8のZIPを保存',
+  ready: '保存できます',
+  done: 'ダウンロードを開始しました',
+  detail: 'ファイルの内容は変更しません。',
+  locked: '文字コード指定済み、またはASCIIのみ',
+  saved: 'ブラウザーのダウンロード一覧をご確認ください。元のZIPは変更していません。',
+  busy: 'ファイル一覧を読み込んでいます…',
+  unsupported: '読み込めません。通常のZIPファイルを選んでください。',
+  encrypted: 'パスワード付きのZIPには対応していません。',
+  special: '特殊なファイルとシンボリックリンクには対応していません。',
+  mismatch: '中央ディレクトリと個別のヘッダーが一致しません。',
+  method: '無圧縮とDeflateのみに対応しています。',
+  structure: 'ZIPの構造やヘッダーを確認してください。',
+  split: '分割ZIPには対応していません。',
+  utf8: 'UTF-8指定の名前またはコメントが正しくありません。',
+  extras: '拡張フィールドが不完全です。',
+  zip64: 'ZIP64と4 GiB以上のファイルは対象外です。',
+  limit: 'ディレクトリが大きすぎます。下の制限事項をご確認ください。',
+  decode: '名前またはコメントを読めません。別の文字コードを選んでください。',
+  invalid: '変換できません',
+  path: 'このパスは一部の環境で使えないため保存できません。',
+  long: '名前またはコメントが長すぎます。',
+  collision: '複数の名前が同じパスを指す可能性があります。選択を見直してください。',
+  empty: '空のZIPです',
+  none: '該当する項目はありません。',
+  review: '保存する前に、要確認の項目をすべて見直してください。',
+  files: '件',
+  unresolved: '件を確認してください',
+  how: '仕組みと制限事項',
+  limits: '4 GiB未満の通常のZIPに対応。最大2万件、中央ディレクトリは32 MiBまで、名前と個別コメントの合計は8 MiBまで。ZIP64、暗号化、分割、シンボリックリンクには対応していません。ファイル内容の整合性は検証しません。',
+  privacy: '名前と個別コメントは端末上で変換し、圧縮済みのデータをそのままコピーします。アップロード、アクセス解析、履歴保存は行いません。タブを閉じると選択は消えます。',
+  support: 'Unicode指定の名前はそのまま残します。古い文字コードの名前はAとBを比較するか、各行のメニューから選択してください。すでに「?」に置き換わった文字は復元できません。',
+  offline: 'オフライン版 ↗',
+  one: 'ZIPファイルは1つずつ選んでください。',
+  override: '選択済み',
+  cancel: 'キャンセル',
+  noUpload: '端末上で読み込み中'
+};
+
+
+
+
+
 
 const $ = id => document.getElementById(id);
 const labels = {
@@ -518,13 +769,24 @@ const labels = {
   sample: ['Try the sample', '试试示例'],
   download: ['Get original ZIP ↓', '下载原始示例 ↓'],
   step: ['Pick the readable name in each row', '每行选一个能看懂的名字'],
-  compare: ['Two encodings in one demo ZIP', '示例里有两种编码'],
+  compare: ['Picks filled in for you. Reset to try it yourself.', '示例已选好，点「重置选择」自己试试。'],
+  remainingAction: ['Show all to review', '查看全部待确认项'],
+  doneArea: ['All {n} entries ready', '全部 {n} 项已确认'],
   change: ['Switching views keeps your picks', '切换对照编码会保留已选结果'],
-  apply: ['Use for all', '全部选用'],
+  apply: ['Fill {n}', '填入 {n} 项'],
+  undo: ['Undo', '撤销'],
+  redo: ['Redo', '重做'],
+  larger: ['Try 72 files', '试试 72 个文件'],
+  smaller: ['3-file demo', '三项示例'],
+  unfilter: ['Clear filters', '清除筛选'],
+  matches: ['{n} of {total} entries', '匹配 {n} / {total} 项'],
+  quick: ['Find by folder', '按目录搜索'],
+  batch: ['Fill applies to readable, unpicked matches on all pages. Your existing picks stay in place.', '仅填入筛选结果中能解码且尚未选择的项，含其他页。保留你已有的选择。'],
+  bulkDemo: ['Search for 资料/ and fill A. Clear the filter, then fill B.', '搜「资料/」填入 A，清除筛选后填入 B。'],
   reset: ['Reset picks', '重置选择'],
   choose: ['Pick a name', '请选择编码'],
   pending: ['Needs review', '只看待确认项'],
-  search: ['Filter by filename', '按文件名筛选'],
+  search: ['Find a folder or filename', '查找目录或文件名'],
   left: ['Encoding A', '对照编码 A'],
   right: ['Encoding B', '对照编码 B'],
   pages: ['Pages', '页数'],
@@ -534,7 +796,7 @@ const labels = {
   ready: ['Ready to save', '可以另存了'],
   done: ['Download requested', '已请求浏览器下载'],
   detail: ['File contents stay byte-for-byte the same.', '只处理名称和相关目录信息，文件内容原样保留。'],
-  locked: ['Already readable', '无需修改'],
+  locked: ['Names already marked or ASCII', '已有编码或使用 ASCII'],
   saved: ['Check your downloads. The original was left alone.', '请查看浏览器下载列表，原压缩包保持不变。'],
   busy: ['Reading directory…', '正在读取文件目录…'],
   unsupported: ['Could not read this file. Try an ordinary ZIP.', '无法读取该文件，请选取普通 ZIP 文件。'],
@@ -572,8 +834,10 @@ const codeNames = {
  'utf-8':'UTF-8', gb18030:'GB18030 / GBK', shift_jis:'Shift_JIS', big5:'Big5',
  'euc-kr':'EUC-KR', cp437:'CP437', 'windows-1252':'Windows-1252'
 };
-let zh = navigator.language.toLowerCase().startsWith('zh');
-const t = k => (labels[k] || labels.unsupported)[zh ? 1 : 0];
+const locale = navigator.language.toLowerCase().split('-')[0];
+let language = locale === 'zh' ? 'zh-CN' : locale === 'ja' ? 'ja' : 'en';
+const t = k => language === 'ja' ? (japanese[k] || japanese.unsupported)
+  : (labels[k] || labels.unsupported)[language === 'zh-CN' ? 1 : 0];
 const sizeText = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KiB' : (n / 1048576).toFixed(1) + ' MiB';
 const cell = (tag, cls, s) => {
   const n = document.createElement(tag);
@@ -586,7 +850,8 @@ const nameSpan = s => {
   span.setAttribute('dir', 'auto');
   return span;
 };
-let current = null, options = {}, report = null, job = null;
+let current = null, options = picker(), report = null, job = null;
+let sides = [], batches = [];
 let page = 0, sent = false;
 const perPage = 32;
 function menu(el, selected, allowEmpty = false) {
@@ -596,13 +861,13 @@ function menu(el, selected, allowEmpty = false) {
   el.value = selected;
 }
 function translate() {
-  document.documentElement.lang = zh ? 'zh-CN' : 'en';
+  document.documentElement.lang = language;
   document.title = 'ZipName Lab · ' + t('title');
-  $('lang').textContent = zh ? 'English' : '中文';
+  $('lang').value = language;
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
   for (const id of ['prev','next','left','right','find']) $(id).setAttribute('aria-label',t(id === 'find' ? 'search' : id));
   $('find').placeholder = t('search');
-  $('board').setAttribute('aria-label', zh ? '文件名对照' : 'Filename comparison');
+  $('board').setAttribute('aria-label', t('step'));
   render();
 }
 function alertError(e) {
@@ -619,8 +884,7 @@ function downloadBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 function changePick(id, code) {
-  options.overrides[id] = code;
-  refresh();
+  if (options.change([id], code)) refresh();
 }
 
 function makeRow(r) {
@@ -638,8 +902,7 @@ function makeRow(r) {
     for (const [code, side] of [[a,'A'], [b,'B']]) {
       const active = r.source === code;
       const handler = cell('button','name' + (active ? ' on' : ''));
-      const s = candidate(item, code);
-      const c = item.commentText ?? optional(item.comment, code);
+      const { name: s, comment: c } = sides[side === 'A' ? 0 : 1].values[r.id - 1];
       handler.type = 'button';
       handler.disabled = s == null || c == null;
       handler.setAttribute('aria-pressed',String(active));
@@ -677,19 +940,58 @@ function render() {
   $('stats').textContent = rows.length + ' ' + t('files') + ' · ' + sizeText(zip.file.size);
   $('badge').textContent = t(demo ? 'demo' : 'yours');
   $('sample').textContent = t(demo ? 'download' : 'sample');
-  $('toggle').textContent = t(demo ? 'compare' : 'change');
+  $('larger').hidden = !demo;
+  $('larger').textContent = t(demo === 'bulk' ? 'smaller' : 'larger');
+  $('toggle').textContent = t(demo === 'bulk' ? 'bulkDemo' : demo ? 'compare' : 'change');
   const needsChoice = rows.some(r => !r.locked);
   $('tools').hidden = !needsChoice;
   $('toggle').hidden = !needsChoice;
   $('step').textContent = t(needsChoice ? 'step' : rows.length ? 'locked' : 'empty');
-  $('filter').hidden = rows.length <= 8;
-  const str = $('find').value.toLowerCase().trim();
-  const shown = rows.filter(r => {
-    if ($('pending').checked && !r.issue) return false;
-    if (!str) return true;
-    const e = zip.entries[r.id - 1];
-    return [r.name,candidate(e,$('left').value),candidate(e,$('right').value)].some(v => v?.toLowerCase().includes(str));
+  $('filter').hidden = demo !== 'bulk' && (demo || rows.length <= 1);
+  const keys = ['left', 'right'];
+  sides = keys.map((key, i) => {
+    const code = $(key).value;
+    return sides[i]?.code === code ? sides[i] : compare(zip, code);
   });
+  const query = $('find').value, pending = $('pending').checked;
+  const { shown, picks } = matching(rows, sides, query, pending);
+  batches = picks;
+  $('count').textContent = t('matches').replace('{n}', shown.length).replace('{total}', rows.length);
+  $('unfilter').hidden = !(query || pending);
+  $('undo').disabled = !options.canUndo;
+  $('redo').disabled = !options.canRedo;
+  $('reset').disabled = !rows.some(row => !row.locked && row.source);
+  $('scope').hidden = !needsChoice || $('filter').hidden;
+  $('scope').textContent = t('batch');
+  const more = $('remaining-action');
+  $('progress-bar').hidden = rows.length <= 8;
+  $('remaining').textContent = blocked ? blocked + ' ' + t('unresolved')
+    : sent ? t('done') : t('doneArea').replace('{n}', rows.length);
+  more.textContent = t(blocked ? 'remainingAction' : 'save');
+  more.className = blocked ? 'link' : 'solid';
+  keys.forEach((key, i) => {
+    const btn = $('all-' + key);
+    btn.textContent = t('apply').replace('{n}', picks[i].length);
+    btn.disabled = !picks[i].length;
+    btn.hidden = $('filter').hidden && !picks.some(list => list.length);
+    btn.setAttribute('aria-label', btn.textContent + ' · ' + codeNames[sides[i].code]);
+  });
+  const shortcuts = [...new Set(sides.flatMap(s => s.shortcuts))];
+  $('quick').replaceChildren();
+  $('quick').hidden = !needsChoice || !shortcuts.length || !!query;
+  if (!$('quick').hidden) {
+    $('quick').append(cell('span', '', t('quick')));
+    for (const name of shortcuts) {
+      const btn = cell('button', 'folder-choice');
+      btn.type = 'button';
+      btn.append(nameSpan(name));
+      btn.onclick = () => {
+        $('find').value = name;
+        page = 0; render(); $('find').focus({ preventScroll: true });
+      };
+      $('quick').append(btn);
+    }
+  }
   const total = Math.ceil(shown.length / perPage);
   page = Math.max(0,Math.min(total - 1,page));
   $('pages').hidden = total <= 1;
@@ -719,7 +1021,9 @@ function clearFile() {
   job?.abort();
   job = null;
   current = report = null;
-  options = { encoding: '', overrides: {} };
+  options = picker(); sides = []; batches = []; sent = false;
+  $('quick').replaceChildren(); $('count').textContent = '';
+  $('remaining').textContent = $('ready').textContent = '';
   $('file').value = ''; $('find').value = ''; $('pending').checked = false;
   $('progress').hidden = $('error').hidden = true;
   $('progress').replaceChildren();
@@ -743,7 +1047,7 @@ async function loadFile(blob, name, demo = false) {
     current = { zip, name, demo };
     if (demo) {
       $('left').value = 'gb18030'; $('right').value = 'shift_jis';
-      options.overrides = { 1:'gb18030', 2:'shift_jis' };
+      if (demo !== 'bulk') options = picker({ 1:'gb18030', 2:'shift_jis' });
     }
     job = null;
     refresh();
@@ -759,8 +1063,9 @@ $('file').onchange = () => {
   const file = $('file').files[0];
   if (file) loadFile(file, file.name);
 };
-$('lang').onclick = () => { zh = !zh; translate(); };
-$('sample').onclick = () => current?.demo ? downloadBlob(example(),'mixed-names.zip') : demoArchive();
+$('lang').onchange = () => { language = $('lang').value; translate(); };
+$('sample').onclick = () => current?.demo ? downloadBlob(current.zip.file, current.name) : demoArchive();
+$('larger').onclick = () => current?.demo === 'bulk' ? demoArchive() : loadFile(collection(), 'two-folders.zip', 'bulk');
 $('clear').onclick = () => {
   clearFile();
   $('progress').hidden = false;
@@ -783,9 +1088,26 @@ for (const key of ['left','right']) {
     if (other.value === side.value) other.value = choices.find(code => code !== side.value);
     render();
   };
-  $('all-' + key).onclick = () => { options = {encoding:side.value,overrides:{}}; refresh(); };
+  $('all-' + key).onclick = () => {
+    const i = key === 'left' ? 0 : 1;
+    if (current && options.change(batches[i], sides[i].code)) refresh();
+  };
 }
-$('reset').onclick = () => { options = {encoding:'',overrides:{}}; refresh(); };
+for (const op of ['reset','undo','redo']) {
+  $(op).onclick = () => { if (options[op]()) refresh(); };
+}
+$('remaining-action').onclick = () => {
+  if (!current) return;
+  if (!report.blocked) { $('save').click(); return; }
+  $('find').value = ''; $('pending').checked = true;
+  page = 0; render();
+  const first = $('rows').querySelector('select, button:enabled');
+  (first || $('find')).focus({ preventScroll: true });
+};
+$('unfilter').onclick = () => {
+  $('find').value = ''; $('pending').checked = false;
+  page = 0; render(); $('find').focus({ preventScroll: true });
+};
 $('pending').onchange = $('find').oninput = () => { page = 0; render(); };
 for (const delta of [-1,1]) $(delta < 0 ? 'prev' : 'next').onclick = () => {
   page += delta; render(); $('filter').scrollIntoView({block:'start'});

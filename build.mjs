@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const read = f => fs.readFileSync(new URL('./src/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const script = ['archive.mjs', 'sample.mjs', 'ui.mjs'].map(name =>
+const script = ['archive.mjs', 'sample.mjs', 'review.mjs', 'ja.mjs', 'ui.mjs'].map(name =>
   read(name).replace(/^import .*;$/gm, '').replace(/^export /gm, '')
 ).join('\n');
 const code = "(() => {\n'use strict';\n" + script + "\n})();";

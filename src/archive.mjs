@@ -25,6 +25,7 @@ function decode(a, code) {
   return decoders.get(code).decode(a);
 }
 export function optional(a, code) {
+  if (!code) return null;
   try { return decode(a, code); } catch { return null; }
 }
 export class ZipError extends Error {
@@ -134,15 +135,16 @@ function readEntries(dir) {
   return entries;
 }
 
-async function localEntry(file, entry, end) {
+async function localEntry(file, entry, end, packed) {
+  const read = (at, length) => packed ? packed.subarray(at, at + length) : bytes(file, at, length);
   const { id, raw, comment, offset, compressed, flags, method, head } = entry;
   check(offset + 30 + raw.length + compressed <= end, 'structure', id);
-  const local = await bytes(file, offset, 30);
+  const local = await read(offset, 30);
   check(u32(local, 0) === LOCAL && u16(local, 6) === flags && u16(local, 8) === method, 'mismatch', id);
   const n = u16(local, 26), x = u16(local, 28);
   const start = offset + 30 + n + x;
   check(n === raw.length && start + compressed <= end, 'structure', id);
-  const fields = await bytes(file, offset + 30, n + x);
+  const fields = await read(offset + 30, n + x);
   check(same(raw, fields.subarray(0, n)), 'mismatch', id);
   const localExtra = extras(fields.subarray(n), id, raw, comment);
   for (const key of ['name', 'comment']) {
@@ -152,7 +154,7 @@ async function localEntry(file, entry, end) {
   const triple = head.subarray(16, 28);
   if (flags & 8) {
     check(remainder === 12 || remainder === 16, 'structure', id);
-    const desc = await bytes(file, start + compressed, remainder);
+    const desc = await read(start + compressed, remainder);
     check(remainder !== 16 || u32(desc, 0) === 0x08074b50, 'mismatch', id);
     check(same(desc.subarray(remainder - 12), triple), 'mismatch', id);
   } else {
@@ -184,18 +186,24 @@ export async function inspect(file, { signal, onProgress } = {}) {
   const entries = readEntries(dir);
   const order = entries.slice().sort((a, b) => a.offset - b.offset);
   check((order[0]?.offset ?? dir.start) === 0, 'structure');
-  // Bound concurrent reads on archives with thousands of small entries.
+  // Lots of tiny entries can otherwise cost tens of thousands of Blob reads.
+  // Keep the compressed region in one bounded window for dense archives only.
+  // Larger archives still use source slices, independent of uncompressed size.
+  const dense = order.length >= 128 && dir.start <= 16 * 1024 * 1024 && dir.start <= order.length * 8192;
+  abortIf(signal);
+  const packed = dense ? await bytes(file, 0, dir.start) : null;
   let extraBytes = 0;
   for (let i = 0; i < order.length; i += 24) {
+    if (packed && signal && i && i % 1536 === 0) await new Promise(resolve => setTimeout(resolve, 0));
     abortIf(signal);
     const group = order.slice(i, i + 24);
-    await Promise.all(group.map((entry, k) => localEntry(file, entry, order[i + k + 1]?.offset ?? dir.start)));
+    await Promise.all(group.map((entry, k) => localEntry(file, entry, order[i + k + 1]?.offset ?? dir.start, packed)));
     for (const e of group) extraBytes += e.localExtra.length;
     check(extraBytes <= limits.maxDirectory, 'limit');
     onProgress?.(Math.min(i + group.length, order.length), order.length);
   }
   abortIf(signal);
-  return { file, entries, order, end: dir.end };
+  return { file, entries, order, end: dir.end, packed };
 }
 export function candidate(entry, code) {
   const text = entry.name ?? optional(entry.raw, code);
@@ -233,18 +241,23 @@ function conflicts(rows) {
     }
   }
 }
+// Use the same validation for previews and the final whole-archive plan.
+export function preview(entry, code) {
+  const name = candidate(entry, code);
+  const comment = entry.commentText ?? optional(entry.comment, code);
+  let issue = '';
+  if (!entry.locked && !code) issue = 'choose';
+  else if (name == null || comment == null) issue = 'decode';
+  else if (pathProblem(name)) issue = 'path';
+  else if (enc.encode(name).length > 65535 || enc.encode(comment).length > 65535) issue = 'long';
+  return { name, comment, issue };
+}
+
 // An unmarked, non-ASCII name requires an explicit choice, even when valid in several encodings.
 export function plan(zip, { encoding = '', overrides = {} } = {}) {
   const rows = zip.entries.map(e => {
     const code = e.locked ? '' : Object.hasOwn(overrides, e.id) ? overrides[e.id] : encoding;
-    const name = candidate(e, code);
-    const comment = e.commentText ?? optional(e.comment, code);
-    let issue = '';
-    if (!e.locked && !code) issue = 'choose';
-    else if (name == null || comment == null) issue = 'decode';
-    else if (pathProblem(name)) issue = 'path';
-    else if (enc.encode(name).length > 65535 || enc.encode(comment).length > 65535) issue = 'long';
-    return { id: e.id, name, source: e.locked ? e.source : code, comment, issue, locked: e.locked };
+    return { id: e.id, source: e.locked ? e.source : code, locked: e.locked, ...preview(e, code) };
   });
   conflicts(rows);
   const blocked = rows.filter(r => r.issue).length;
@@ -265,7 +278,8 @@ export function rewrite(zip, selection = {}) {
     set16(central, 28, name.length); set16(central, 30, e.extra.data.length);
     set16(central, 32, comment.length); set32(central, 42, pos);
     headers.set(e, [central, name, e.extra.data, comment]);
-    parts.push(local, name, e.localExtra, zip.file.slice(e.start, e.end));
+    const body = zip.packed ? zip.packed.subarray(e.start, e.end) : zip.file.slice(e.start, e.end);
+    parts.push(local, name, e.localExtra, body);
     pos += 30 + name.length + e.localExtra.length + (e.end - e.start);
     check(pos < 0xffffffff, 'zip64');
   }
@@ -277,5 +291,12 @@ export function rewrite(zip, selection = {}) {
   const end = zip.end.slice();
   set32(end, 12, pos - base); set32(end, 16, base);
   parts.push(end);
+  if (zip.packed && pos + end.length <= 32 * 1024 * 1024) {
+    // Avoid constructing a Blob out of more than a hundred thousand tiny parts.
+    const copy = new Uint8Array(pos + end.length);
+    let cursor = 0;
+    for (const part of parts) { copy.set(part, cursor); cursor += part.length; }
+    return new Blob([copy], { type: 'application/zip' });
+  }
   return new Blob(parts, { type: 'application/zip' });
 }

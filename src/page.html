@@ -15,7 +15,7 @@
 <div class="wrap">
 <header>
   <div class="brand"><svg aria-hidden="true" width="35" height="35" viewBox="0 0 36 36"><rect x="1" y="1" width="34" height="34" rx="10" fill="#194139"/><g stroke="#e0fa92" stroke-width="3.5"><path d="M9 10.5h17L10 25h17" fill="none"/><path d="M14 3h4m0 4h4m-4 22h4m-8 4h4" stroke-width="2.5"/></g></svg>ZipName <span>Lab</span></div>
-  <nav><button id="lang" class="link" type="button">中文</button><i></i><a href="https://github.com/weiwwwwww/zip-name-lab" target="_blank" rel="noreferrer">GitHub ↗</a></nav>
+  <nav><select id="lang" aria-label="Language · 语言 · 言語"><option value="en">English</option><option value="zh-CN">中文</option><option value="ja">日本語</option></select><i></i><a href="https://github.com/weiwwwwww/zip-name-lab" target="_blank" rel="noreferrer">GitHub ↗</a></nav>
 </header>
 <main>
 <section class="hero" aria-labelledby="main-title">
@@ -45,15 +45,29 @@
 <section id="board" hidden aria-label="Archive">
   <div class="info">
    <div class="fileinfo"><span class="tag" id="badge">DEMO</span><strong id="name"></strong><span id="stats"></span></div>
-   <div class="actions"><button type="button" class="link" id="sample"></button><button type="button" class="link" id="clear" data-t="clear">Clear</button></div>
+   <div class="actions"><button type="button" class="link" id="larger" data-t="larger"></button><button type="button" class="link" id="sample"></button><button type="button" class="link" id="clear" data-t="clear">Clear</button></div>
   </div>
   <div class="instructions"><h2 id="step" data-t="step">Pick the readable name in each row</h2><span id="toggle"></span></div>
+  <div id="filter" hidden>
+   <input type="search" id="find" autocomplete="off" spellcheck="false" maxlength="256">
+   <label><input type="checkbox" id="pending"><span data-t="pending">Needs a choice</span></label>
+   <span id="count" role="status"></span><button type="button" id="unfilter" class="link" data-t="unfilter" hidden></button>
+   <div id="quick" hidden></div>
+  </div>
   <div id="tools">
    <div class="option"><span class="letter">A</span><select id="left"></select><button type="button" id="all-left" class="secondary" data-t="apply">Use for all</button></div>
    <div class="option"><span class="letter">B</span><select id="right"></select><button type="button" id="all-right" class="secondary" data-t="apply">Use for all</button></div>
-   <button id="reset" class="link" data-t="reset" type="button">Reset picks</button>
+   <div class="moves">
+    <button id="undo" class="link" data-t="undo" type="button" disabled></button>
+    <button id="redo" class="link" data-t="redo" type="button" disabled></button>
+    <button id="reset" class="link" data-t="reset" type="button">Reset picks</button>
+   </div>
   </div>
-  <div id="filter" hidden><input type="search" id="find" autocomplete="off"><label><input type="checkbox" id="pending"><span data-t="pending">Needs a choice</span></label></div>
+  <p id="scope" hidden></p>
+  <div id="progress-bar" hidden>
+    <span id="remaining" aria-live="polite"></span>
+    <button type="button" id="remaining-action"></button>
+  </div>
   <div id="rows"></div>
   <div id="pages" hidden><button class="secondary" id="prev">←</button><span id="page"></span><button class="secondary" id="next">→</button></div>
   <div class="save">
@@ -66,7 +80,7 @@
 </section>
 <div class="bottom">
  <details><summary data-t="how">How it works &amp; limits</summary><p data-t="limits"></p><p data-t="privacy"></p><p data-t="support"></p></details>
- <div class="meta"><a id="offline" href="https://github.com/weiwwwwww/zip-name-lab/releases/latest" target="_blank" rel="noreferrer" data-t="offline">Offline download ↗</a><span>v1.0.0</span></div>
+ <div class="meta"><a id="offline" href="https://github.com/weiwwwwww/zip-name-lab/releases/latest" target="_blank" rel="noreferrer" data-t="offline">Offline download ↗</a><span>v1.1.0</span></div>
 </div>
 </main>
 </div>
