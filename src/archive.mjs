@@ -1,3 +1,5 @@
+import { nameKey, pathProblem, windowsNames } from './portable.mjs';
+
 // Only ZIP headers are decoded. Entry contents remain slices of the source Blob.
 const enc = new TextEncoder();
 const limits = { maxFiles: 20000, maxDirectory: 32 * 1024 * 1024, maxNameBytes: 8 * 1024 * 1024 };
@@ -210,15 +212,9 @@ export function candidate(entry, code) {
   // A trail byte can look like a backslash in Shift-JIS. Decode before splitting.
   return text == null ? null : text.replaceAll('\\', '/');
 }
-function pathProblem(s) {
-  if (!s || s.startsWith('/') || /[\0-\x1f\x7f<>:"|?*\u202a-\u202e\u2066-\u2069]/.test(s)) return true;
-  const parts = s.replace(/\/$/, '').split('/');
-  if (parts.length > 256) return true;
-  return parts.some(x => !x || x.endsWith('.') || x.endsWith(' ') ||
-    /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(x));
-}
 function conflicts(rows) {
   const index = new Map();
+  let nodes = 0;
   const mark = (a, b) => { a.issue = b.issue = 'collision'; };
   for (const r of rows) {
     if (r.issue) continue;
@@ -226,9 +222,12 @@ function conflicts(rows) {
     const parts = r.name.replace(/\/$/, '').split('/');
     let branch = index;
     for (let i = 0; i < parts.length; i++) {
-      const part = parts[i], key = part.normalize('NFC').toLowerCase();
+      const part = parts[i], key = nameKey(part);
       const terminal = i === parts.length - 1;
-      if (!branch.has(key)) branch.set(key, { first: r, spelling: part, next: new Map() });
+      if (!branch.has(key)) {
+        if (++nodes > 120000) { r.issue = 'limit'; return; }
+        branch.set(key, { first: r, spelling: part, next: new Map() });
+      }
       const node = branch.get(key);
       if (node.spelling !== part) mark(r, node.first);
       if (node.file) mark(r, node.file);
@@ -254,12 +253,34 @@ export function preview(entry, code) {
 }
 
 // An unmarked, non-ASCII name requires an explicit choice, even when valid in several encodings.
-export function plan(zip, { encoding = '', overrides = {} } = {}) {
+export function plan(zip, { encoding = '', overrides = {}, windows = false } = {}) {
   const rows = zip.entries.map(e => {
     const code = e.locked ? '' : Object.hasOwn(overrides, e.id) ? overrides[e.id] : encoding;
     return { id: e.id, source: e.locked ? e.source : code, locked: e.locked, ...preview(e, code) };
   });
+  if (windows === true && rows.every(r => !r.issue || r.issue === 'path')) {
+    const result = windowsNames(rows);
+    if (result.issue) rows[result.id - 1].issue = result.issue;
+    else for (const [i, name] of result.names.entries()) {
+      const r = rows[i];
+      if (r.name !== name) r.original = r.name;
+      r.name = name;
+      r.issue = pathProblem(name) ? 'path' : enc.encode(name).length > 65535 ? 'long' : '';
+    }
+  }
   conflicts(rows);
+  // Never promise a download whose rewritten directory this reader would reject.
+  let names = 0, directorySize = 0;
+  for (const r of rows) {
+    if (r.issue) continue;
+    const n = enc.encode(r.name).length + enc.encode(r.comment).length;
+    names += n;
+    directorySize += 46 + n + zip.entries[r.id - 1].extra.data.length;
+    if (names > limits.maxNameBytes || directorySize > limits.maxDirectory) {
+      r.issue = 'limit';
+      break;
+    }
+  }
   const blocked = rows.filter(r => r.issue).length;
   return { rows, blocked };
 }

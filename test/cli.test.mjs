@@ -28,3 +28,29 @@ test('list in JSON lines, selective conversion, refuse to overwrite', () => {
     fs.rmdirSync(dir);
   }
 });
+
+test('Windows CLI preview lists the old names and will not overwrite the copy',()=>{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'zip-name-lab-win-'));
+  const out = path.join(dir,'gallery.zip');
+  try {
+    assert.equal(start('--sample','--windows-sample').status,1);
+    assert.equal(start('--windows-sample','-o',out).status,2);
+    assert.ok(!fs.existsSync(out));
+    const trace = start('--windows-sample','--windows');
+    assert.equal(trace.status,0,trace.stderr);
+    const lines = trace.stdout.trim().split('\n').map(s=>JSON.parse(s));
+    assert.equal(lines[0].original,'Trip/15:40.txt');
+    assert.equal(lines[0].name,'Trip/15-40 (2).txt');
+    assert.equal(lines.filter(l=>l.original!=null).length,4);
+    assert.equal(start('--windows-sample','--windows','-o',out).status,0);
+    const contents = fs.readFileSync(out);
+    assert.equal(start('--windows-sample','--windows','-o',out).status,1);
+    assert.deepEqual(fs.readFileSync(out),contents);
+    const list=start(out);
+    assert.equal(list.status,0,list.stderr);
+    assert.deepEqual(list.stdout.trim().split('\n').map(s=>JSON.parse(s).name),lines.map(l=>l.name));
+  } finally {
+    if (fs.existsSync(out)) fs.unlinkSync(out);
+    fs.rmdirSync(dir);
+  }
+});

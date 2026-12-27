@@ -3,10 +3,12 @@ import { openAsBlob } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { inspect, choices, candidate, plan, rewrite } from './src/archive.mjs';
-import { example } from './src/sample.mjs';
+import { example, windowsExample } from './src/sample.mjs';
 
 const help = `ZipName Lab / Node 22.17+
   node cli.mjs <archive.zip>                           # compare names (JSON lines)
+  node cli.mjs --windows-sample --windows             # preview four Windows name changes
+  node cli.mjs <archive.zip> --windows -o copy.zip     # use those changes for a copy
   node cli.mjs --sample                               # try two legacy encodings
   node cli.mjs <file> -e gb18030 --pick 2=shift_jis   # preview a mixed archive
   node cli.mjs <file> -e gb18030 -o new.zip           # write a new UTF-8 copy
@@ -14,6 +16,8 @@ const help = `ZipName Lab / Node 22.17+
   -e, --encoding   default for unmarked entries
       --pick       one-based central-directory index=encoding; repeat as needed
   -o, --output     new file only, refuses to overwrite
+      --windows    replace incompatible characters and number conflicts after decoding
+      --windows-sample  try six UTF-8 entries with Windows name conflicts
       --sample     use the bundled demonstration archive instead of a path
   -h, --help       print this help
 
@@ -31,11 +35,14 @@ async function run() {
   const { values: v, positionals } = parseArgs({ allowPositionals: true, options: {
     encoding: { type: 'string', short: 'e' }, output: { type: 'string', short: 'o' },
     pick: { type: 'string', multiple: true }, sample: { type: 'boolean' },
+    windows: { type: 'boolean' }, 'windows-sample': { type: 'boolean' },
     help: { type: 'boolean', short: 'h' }
   } });
   if (v.help) return process.stdout.write(help);
-  if (positionals.length !== (v.sample ? 0 : 1)) throw Error(help);
-  const archive = await inspect(v.sample ? example() : await openAsBlob(positionals[0]));
+  if (v.sample && v['windows-sample']) throw Error(help);
+  const demo = v.sample ? example : v['windows-sample'] ? windowsExample : null;
+  if (positionals.length !== (demo ? 0 : 1)) throw Error(help);
+  const archive = await inspect(demo ? demo() : await openAsBlob(positionals[0]));
   const encoding = v.encoding ?? '';
   const overrides = {};
   if (encoding && !choices.includes(encoding)) throw Error('Unknown encoding. See --help.');
@@ -46,13 +53,13 @@ async function run() {
     if (!entry || entry.locked || Object.hasOwn(overrides, entry.id)) throw Error('Missing, fixed or repeated entry: ' + parts[1]);
     overrides[entry.id] = parts[2];
   }
-  const opts = { encoding, overrides };
+  const opts = { encoding, overrides, windows: v.windows };
   const { rows, blocked } = plan(archive, opts);
   if (!v.output) {
-    for (const { id, name, source, issue, locked } of rows) {
+    for (const { id, name, original, source, issue, locked } of rows) {
       const entry = archive.entries[id - 1];
       const names = locked ? undefined : Object.fromEntries(choices.map(c => [c, candidate(entry, c)]));
-      const line = JSON.stringify({ id, name, source, issue, candidates: names }) + '\n';
+      const line = JSON.stringify({ id, name, original, source, issue, candidates: names }) + '\n';
       if (!process.stdout.write(line)) await new Promise(resolve => process.stdout.once('drain', resolve));
     }
   } else if (!blocked) {

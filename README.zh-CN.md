@@ -2,9 +2,31 @@
 
 同一个压缩包，第一行要用 GBK，第二行却得用日文编码。你可以逐项挑出能读懂的名称，再保存一份 UTF-8 副本。原文件不变。网页版只有一个 HTML，命令行版用同一套逻辑。
 
-[**在线试玩**](https://weiwwwwww.github.io/zip-name-lab/) · [下载离线单文件](https://github.com/weiwwwwww/zip-name-lab/releases/latest/download/zip-name-lab.html) · [English](README.md) · [日本語](README.ja.md)
+[**Windows 改名预览**](https://weiwwwwww.github.io/zip-name-lab/#zh/windows) · [乱码示例](https://weiwwwwww.github.io/zip-name-lab/#zh) · [下载离线单文件](https://github.com/weiwwwwww/zip-name-lab/releases/latest/download/zip-name-lab.html) · [English](README.md) · [日本語](README.ja.md)
 
 ![中日文文件名逐项对照](assets/preview-zh.png)
+
+## Windows 解压时提示文件名不合法
+
+[试试这 6 个文件](https://weiwwwwww.github.io/zip-name-lab/#zh/windows)。包里同时有 `Trip/15:40.txt` 和 `Trip/15-40.txt`。直接把冒号换成短横线会重名。预览里第一项改成 `Trip/15-40 (2).txt`，第二项保留原名。
+
+[![逐项查看改名前后的对照，6 项里 4 项需要改名](assets/windows-zh.png)](https://weiwwwwww.github.io/zip-name-lab/#zh/windows)
+
+1. 选自己的 ZIP。有乱码先选择编码。全部能读且适合改名时，点「预览改名」按钮。
+2. 对照原名和副本中的名称。条目多时，可搜改名前或改名后的名字，也能只看改名项。点「撤销改名」可回去调整编码。
+3. 点「另存 Windows 副本」，所有文件都会保存，包括筛选结果以外的文件。可单独下载 JSON 改名清单，含原名、序号和新名，请妥善保管。
+
+预览参考 [Windows 命名规则](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file)。冒号改成短横线，其他不兼容标点改成下划线。去掉结尾的句点和空格，在保留名称前加 `_`。先为兼容名称留位置，遇到重名再加序号。文件夹改名会同步更新内部路径。大小写和 Unicode 等价形式按保守规则比较。
+
+文件内容不变，文档内的链接可能仍指向旧名称。完整路径长度取决于解压位置和软件。绝对路径、盘符前缀、点目录、控制字符或重复的同名目录条目仍会阻止保存。Windows 预览遇到超过 255 个 UTF-16 单元的单段名称会停止，不会截短原名。
+
+```sh
+node cli.mjs --windows-sample --windows
+node cli.mjs photos.zip --windows
+node cli.mjs photos.zip --windows -o share.zip
+```
+
+不带 `-o` 时只预览，发生改名的行同时列出 `original` 和 `name`。不加 `--windows` 时按普通编码流程处理。
 
 ## 用示例试一次
 
@@ -32,8 +54,8 @@
 
 - 在浏览器本地处理。页面不会上传文件、发送分析数据或记录历史。在线打开网页和主动点击外链仍会访问对应站点。处理私人文件时可以先下载 HTML，断网后双击打开。
 - 仅转换文件名和条目备注，保留每个文件原来的压缩数据。不会修改文件内部的文字编码，也无法还原已被替换成问号的字节。请保留原包，另行确认内容是否完整。
-- 支持 UTF-8、GB18030（含 GBK）、Shift_JIS、Big5、EUC-KR、CP437 和 Windows-1252。带有效 Unicode 标注的名称会保留。未标注的非 ASCII 名称需要用户选择。备注与文件名共用所选编码。
-- 适用于小于 4 GiB、最多 2 万项的普通单卷 ZIP，压缩方法为存储或 Deflate。中央目录和保留的本地扩展字段分别限制 32 MiB，原始名称与条目备注合计限制 8 MiB。实际可处理大小还取决于浏览器和可用内存。
+- 支持 UTF-8、GB18030（含 GBK）、Shift_JIS、Big5、EUC-KR、CP437 和 Windows-1252。默认保留带有效 Unicode 标注的名称。未标注的非 ASCII 名称需要用户选择。备注与文件名共用所选编码。
+- 适用于小于 4 GiB、最多 2 万项的普通单卷 ZIP，压缩方法为存储或 Deflate。中央目录和保留的本地扩展字段分别限制 32 MiB，输入和输出的名称与条目备注合计分别限制 8 MiB。每个路径最多 256 段，整包最多 12 万个路径节点。实际可处理大小还取决于浏览器和可用内存。
 - 不处理加密包、ZIP64、分卷包、自解压包、符号链接或不一致的文件头。
 
 ## 命令行

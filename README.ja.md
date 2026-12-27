@@ -2,9 +2,29 @@
 
 中国語のファイルにはGBK、日本語のファイルにはShift_JIS。同じZIPの中でも、ファイルごとに文字コードを選んでUTF-8のコピーを保存できます。元のZIPは変更しません。
 
-[サンプルを試す](https://weiwwwwww.github.io/zip-name-lab/) · [オフライン版をダウンロード](https://github.com/weiwwwwww/zip-name-lab/releases/latest/download/zip-name-lab.html) · [English](README.md) · [中文说明](README.zh-CN.md)
+[Windows 用の例](https://weiwwwwww.github.io/zip-name-lab/#ja/windows) · [文字化けの例](https://weiwwwwww.github.io/zip-name-lab/#ja) · [オフライン版をダウンロード](https://github.com/weiwwwwww/zip-name-lab/releases/latest/download/zip-name-lab.html) · [English](README.md) · [中文说明](README.zh-CN.md)
 
 ![日本語の画面。2行目の「表紙/うみ.txt」にShift_JISを選択](assets/preview-ja.png)
+
+## Windows で ZIP を展開できないとき
+
+[6 件の例を試す](https://weiwwwwww.github.io/zip-name-lab/#ja/windows)。`Trip/15:40.txt` のコロンをハイフンに置き換えると、既存の `Trip/15-40.txt` と重複します。この場合、前者は `Trip/15-40 (2).txt` になります。後者の名前は変わりません。
+
+[![変更する 4 件とそのままの 2 件を確認](assets/windows-ja.png)](https://weiwwwwww.github.io/zip-name-lab/#ja/windows)
+
+1. ZIP を選択します。文字化けしている場合は、先に各項目の文字コードを選んでください。変更を提案できる場合は確認ボタンが表示されます。
+2. 元の名前と変更後の名前を見比べます。どちらの名前でも検索でき、変更分だけを表示できます。「元の名前に戻す」で文字コードを選び直せます。
+3. 「Windows 用に保存」で全件を別の ZIP に保存します。変更一覧の JSON には元のファイル名も含まれるため、公開しないでください。
+
+[Windows の命名規則](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file)を参考に、コロンはハイフンに、使えない記号はアンダースコアに置き換えます。末尾の空白やピリオドを削除し、予約名には `_` を付けます。既存の名前を優先し、大文字小文字や Unicode 正規化を考慮して重複を避けます。フォルダーの変更は配下のパスにも適用されます。
+
+ファイル内のリンクは変更しません。展開先のパス全体の長さにも注意してください。絶対パス、ドライブ指定、ドットだけの要素、制御文字、重複するフォルダー項目は修正しません。Windows 用プレビューでは、UTF-16 で 255 単位を超える名前は切り詰めずに処理を停止します。
+
+```sh
+node cli.mjs --windows-sample --windows
+node cli.mjs photos.zip --windows
+node cli.mjs photos.zip --windows -o share.zip
+```
 
 ## まずは3件で試す
 
@@ -24,8 +44,8 @@
 
 - ブラウザーで処理します。ファイルの送信やアクセス解析は行いません。ダウンロード済みのHTMLならオフラインでも使えます。
 - ファイル名と個別のコメントを変換します。圧縮データは再圧縮せずそのままコピーします。ファイルの中の文字コードは変わりません。
-- UTF-8、GB18030（GBK）、Shift_JIS、Big5、EUC-KR、CP437、Windows-1252に対応。Unicode指定の名前は維持します。すでに疑問符に置換された文字は復元できません。
-- 通常の単一ZIPで4 GiB未満、最大2万件。中央ディレクトリと保持するローカル拡張フィールドがそれぞれ32 MiB以内、元の名前と個別コメントの合計が8 MiB以内。無圧縮とDeflateに対応します。
+- UTF-8、GB18030（GBK）、Shift_JIS、Big5、EUC-KR、CP437、Windows-1252に対応。通常はUnicode指定の名前を維持します。すでに疑問符に置換された文字は復元できません。
+- 通常の単一ZIPで4 GiB未満、最大2万件。中央ディレクトリと保持するローカル拡張フィールドがそれぞれ32 MiB以内、名前と個別コメントの合計が入出力ともに8 MiB以内。各パスは最大256要素で、全体で12万ノードまでです。無圧縮とDeflateに対応します。
 - ZIP64、暗号化されたZIP、分割ZIP、自己解凍形式、シンボリックリンクには対応していません。重複やパスの問題がある場合は保存を止めます。データの破損は検査しません。
 
 [コマンドラインで使う](README.md#terminal) · ご報告には実際のファイル名を含まない小さな架空の例をお使いください。

@@ -22,6 +22,13 @@ export function collection() {
   }));
 }
 
+// All paths here are already decoded. 15-40.txt must keep its spelling.
+export function windowsExample() {
+  return stored(['Trip/15:40.txt', 'Trip/15-40.txt', 'Trip/Notes?.txt',
+    'Trip/AUX.txt', 'Trip/Readme.txt', 'Trip/README.txt'].map((path, i) =>
+      ({ raw:u.encode(path), text:'Travel log ' + (i+1) + '\n', flags:0x800 })));
+}
+
 export function stored(records, tail = new Uint8Array()) {
   const local = [], central = [];
   let pos = 0, size = 0;

@@ -106,13 +106,19 @@ test('bounded undo, a fresh picker and a no-op never resurrect other choices', (
   assert.deepEqual(blank.overrides,{});
 });
 
-test('Japanese covers every interface label, with the same substitution fields', () => {
+test('all three languages cover every interface label, with the same substitution fields', () => {
   const src = fs.readFileSync(new URL('../src/ui.mjs', import.meta.url), 'utf8');
-  const list = [...src.matchAll(/^  ([a-zA-Z0-9]+): \['(.*?)', '/gm)];
+  const block = src.replace(/\r\n/g, '\n').split('const labels = {\n')[1].split('\n};')[0].trimEnd();
+  const list = [...block.matchAll(/^  (\w+): \[(['"])(.*?)\2,\s*(['"])(.*?)\4\],?$/gm)];
+  assert.equal(list.length, block.split('\n').length, 'a label was not checked');
   assert(list.length > 60);
   assert.deepEqual(Object.keys(japanese).sort(),list.map(m => m[1]).sort());
   const fields = value => (value.match(/{[a-z]+}/g) || []).sort();
-  for (const [, k, en] of list) assert.deepEqual(fields(en), fields(japanese[k]));
+  for (const [, k, , en, , zh] of list) {
+    assert.ok(en.trim() && zh.trim() && japanese[k].trim(), k);
+    assert.deepEqual(fields(en), fields(zh), k);
+    assert.deepEqual(fields(en), fields(japanese[k]), k);
+  }
 });
 
 function sampleFiles(n, text = 'letter') {

@@ -2,9 +2,31 @@
 
 Compare two interpretations of a ZIP filename, pick the readable one per entry, and save a UTF-8 copy. A single offline HTML file and a Node CLI share the same code. No dependencies.
 
-[**Try the mixed-language demo**](https://weiwwwwww.github.io/zip-name-lab/) · [Download the offline HTML](https://github.com/weiwwwwww/zip-name-lab/releases/latest/download/zip-name-lab.html) · [中文说明](README.zh-CN.md) · [日本語](README.ja.md)
+[**Fix names for Windows**](https://weiwwwwww.github.io/zip-name-lab/#en/windows) · [Mixed-language demo](https://weiwwwwww.github.io/zip-name-lab/#en) · [Download the offline HTML](https://github.com/weiwwwwww/zip-name-lab/releases/latest/download/zip-name-lab.html) · [中文说明](README.zh-CN.md) · [日本語](README.ja.md)
 
 ![ZipName Lab showing GB18030 for a Chinese filename and Shift_JIS for a Japanese filename](assets/preview-en.png)
+
+## When a ZIP won't extract on Windows
+
+[Try six files](https://weiwwwwww.github.io/zip-name-lab/#en/windows). One is `Trip/15:40.txt`. Another is already called `Trip/15-40.txt`. A blind replacement would give them the same name. The preview keeps the second path intact and calls the first one `Trip/15-40 (2).txt`.
+
+[![Side-by-side preview of the four renamed paths and two unchanged files](assets/windows-en.png)](https://weiwwwwww.github.io/zip-name-lab/#en/windows)
+
+1. Select your ZIP. Resolve any legacy encodings first. An eligible archive offers **Preview renames** once all entries can be decoded.
+2. Check the old and new names. On a large list, filter by either name or show only the changes. You can return to the original names to adjust your choices.
+3. **Save Windows copy** writes all entries, including those outside the filter. The optional JSON list contains the changed names and their entry numbers. Keep that list private.
+
+The preview uses common [Windows naming rules](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file). It replaces colons with hyphens and other unsupported punctuation with underscores, removes trailing dots and spaces and prefixes reserved names with `_`. It reserves existing names first and adds numbers for remaining conflicts. Renaming a folder also updates the paths of its children. Case and Unicode comparisons are conservative.
+
+It leaves file contents alone. Links inside files can still refer to old names. Total path length depends on the destination and extractor. Absolute paths, drive prefixes, dot segments, control characters and ambiguous duplicate directory entries stay blocked. Windows preview does not truncate names over 255 UTF-16 units per component.
+
+```sh
+node cli.mjs --windows-sample --windows
+node cli.mjs photos.zip --windows
+node cli.mjs photos.zip --windows -o share.zip
+```
+
+For changed entries the JSON lines include `original` alongside the proposed `name`. Omit `--windows` for the normal encoding workflow.
 
 ## The case that makes this useful
 
@@ -64,7 +86,7 @@ Exit codes are `0` for success, `1` for an I/O or format error and `2` for unres
 
 ## Limits
 
-Ordinary, single-volume ZIPs, Store or Deflate, below 4 GiB. At most 20,000 entries, 32 MiB of central-directory data, 32 MiB of retained local extras and 8 MiB of original names plus entry comments. Available browser memory can impose lower limits. No ZIP64, encrypted archives, symbolic links, self-extracting archives, or unusual header layouts. Some native decoders differ for rare characters. Already lost filename bytes and text inside files cannot be recovered by this tool.
+Ordinary, single-volume ZIPs, Store or Deflate, below 4 GiB. At most 20,000 entries, 32 MiB of central-directory data, 32 MiB of retained local extras and 8 MiB of names plus entry comments on input and output. Limit of 120,000 path nodes and 256 components per path. Available browser memory can impose lower limits. No ZIP64, encrypted archives, symbolic links, self-extracting archives, or unusual header layouts. Some native decoders differ for rare characters. Already lost filename bytes and text inside files cannot be recovered by this tool.
 
 ## Reproduce the checks
 
@@ -73,7 +95,7 @@ node --test test/*.test.mjs
 node build.mjs
 ```
 
-The build produces `docs/index.html` using only Node built-ins. The tests include mixed encodings, UTF-8 and Unicode extras, DEFLATE streams, optional data descriptors, duplicate paths, and a second conversion of the output. For optional UI checks, provide `playwright-core` with Chrome installed and run `node test/browser.mjs chrome`. Supported test channels also include `msedge` and `webkit`. Run `node test/batch-browser.mjs chrome` for the 72-file workflow. Browser downloads are checked on Chrome and Edge.
+The build produces `docs/index.html` using only Node built-ins. The tests include mixed encodings, UTF-8 and Unicode extras, DEFLATE streams, optional data descriptors, duplicate paths, and a second conversion of the output. For optional UI checks, provide `playwright-core` with Chrome installed and run `node test/browser.mjs chrome`. Supported test channels also include `msedge` and `webkit`. Run `node test/batch-browser.mjs chrome` for the 72-file workflow. The Windows preview test runs with `node test/windows-browser.mjs chrome`. It checks both the ZIP and JSON downloads in three languages.
 
 [ZIP format specification](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT) · [Web encoding standard](https://encoding.spec.whatwg.org/)
 

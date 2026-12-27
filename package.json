@@ -1,9 +1,9 @@
 {
   "name": "zip-name-lab",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
-  "description": "Preview legacy ZIP filenames side by side. Save a UTF-8 copy with per-entry encodings.",
+  "description": "Compare legacy ZIP filename encodings. Preview Windows name changes and save a UTF-8 copy.",
   "engines": { "node": ">=22.17" },
   "scripts": { "test": "node --test test/*.test.mjs", "build": "node build.mjs" }
 }

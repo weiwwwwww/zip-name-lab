@@ -1,10 +1,32 @@
 import { inspect, plan, rewrite, choices } from './archive.mjs';
-import { example, collection } from './sample.mjs';
+import { example, collection, windowsExample } from './sample.mjs';
 import { japanese } from './ja.mjs';
 import { compare, matching, picker } from './review.mjs';
 
 const $ = id => document.getElementById(id);
 const labels = {
+  winPunctuation: ['Preview a compatible name above.', '点上方的预览按钮查看替换结果。'],
+  winPair: ['Another entry may use the same name. Preview the numbered copy above.', '与其他名称冲突。可在上方预览加序号的副本。'],
+  windowsDemo: ["Windows example","Windows 示例"],
+  originalDemo: ["Encoding demo","乱码示例"],
+  winTitle: ["Fix ZIP names for Windows.","让 ZIP 文件名适配 Windows"],
+  winIntro: ["Two files would both become 15-40.txt. Check how a number keeps them apart, then save a new ZIP.","两个名字改完都叫 15-40.txt？看看怎样给其中一个补上序号，把两个文件都留下。"],
+  winPlan: ["Preview {n} renames","预览 {n} 处改名"],
+  winProblem: ["Some names need attention on Windows","部分名称在 Windows 上无法直接使用"],
+  winExplain: ["Preview replacements for incompatible characters and reserved names. Add numbers to avoid duplicates.","预览不兼容字符和保留名称的替换结果，遇到重名自动加序号。"],
+  winCount: ["{n} names change in the new ZIP","新副本将改名 {n} 项"],
+  winScope: ["File data stays the same. Links inside files will still use the old names.","文件内容保持不变。文档中的链接仍使用旧名称。"],
+  winBack: ["Use original names","撤销改名"],
+  winSave: ["Save Windows copy","另存 Windows 副本"],
+  winChanges: ["Renamed only","只看改名项"],
+  winAll: ["Check the names before saving","保存前核对文件名"],
+  winExport: ["Save name changes (JSON)","下载改名清单 (JSON)"],
+  winFrom: ["Original name","原名称"],
+  winTo: ["New copy","副本中的名称"],
+  winChanged: ["Renamed","已改名"],
+  winSame: ["Unchanged","保留原名"],
+  component: ["A path component would exceed 255 UTF-16 units. Shorten it in the original.","路径中的名称会超过 255 个 UTF-16 单元，请先缩短原名称。"],
+  winRules: ["Windows preview is optional. It replaces colons with hyphens, other unsupported punctuation with underscores and removes trailing spaces and dots. It prefixes reserved names and numbers conflicts. Check total path length at the destination. The JSON report contains private filenames.","Windows 预览可选。冒号改为短横线，其他不支持的标点改为下划线，去掉末尾的空格和句点。保留名加前缀，重名加序号。请确认解压后的完整路径长度。JSON 清单含原文件名，请妥善保管。"],
   local: ['OFFLINE · ON YOUR DEVICE', '本机处理 · 可离线使用'],
   title: ['Fix garbled ZIP filenames.', '修复 ZIP 文件名乱码'],
   intro: ['Compare encodings side by side. Save a UTF-8 copy without unpacking or uploading your files.', '对照两种编码，逐项选出正确的文件名。另存 UTF-8 副本，无需解压或上传文件。'],
@@ -81,7 +103,8 @@ const codeNames = {
  'utf-8':'UTF-8', gb18030:'GB18030 / GBK', shift_jis:'Shift_JIS', big5:'Big5',
  'euc-kr':'EUC-KR', cp437:'CP437', 'windows-1252':'Windows-1252'
 };
-const locale = navigator.language.toLowerCase().split('-')[0];
+const landing = /^#(zh|en|ja)(?:\/(windows))?$/.exec(location.hash);
+const locale = landing?.[1] ?? navigator.language.toLowerCase().split('-')[0];
 let language = locale === 'zh' ? 'zh-CN' : locale === 'ja' ? 'ja' : 'en';
 const t = k => language === 'ja' ? (japanese[k] || japanese.unsupported)
   : (labels[k] || labels.unsupported)[language === 'zh-CN' ? 1 : 0];
@@ -99,6 +122,7 @@ const nameSpan = s => {
 };
 let current = null, options = picker(), report = null, job = null;
 let sides = [], batches = [];
+let decoded = null, proposed = null, winMode = false, renamed = 0;
 let page = 0, sent = false;
 const perPage = 32;
 function menu(el, selected, allowEmpty = false) {
@@ -139,9 +163,18 @@ function makeRow(r) {
   const row = cell('div', 'row');
   row.dataset.entry = r.id;
   row.append(cell('span', 'id', String(r.id).padStart(2,'0')));
+  if (winMode) {
+    row.classList.add('remap');
+    const from = cell('div','old-path'), to = cell('div','new-path');
+    from.append(nameSpan(r.original ?? r.name));
+    to.append(nameSpan(r.name));
+    if (r.original) row.classList.add('changed');
+    row.append(from, cell('span','points','→'), to, cell('span','result-tag', t(r.original ? 'winChanged' : 'winSame')));
+    return row;
+  }
   if (r.locked) {
     const fixed = cell('div','fixed');
-    fixed.append(cell('span','','✓'),nameSpan(r.name));
+    fixed.append(cell('span','',r.issue ? '!' : '✓'),nameSpan(r.name));
     row.append(fixed, cell('span','source', r.source));
     if (r.comment) { const note = cell('span','alt','✎ '); note.append(nameSpan(r.comment)); row.append(note); }
   } else {
@@ -175,11 +208,19 @@ function makeRow(r) {
       row.append(note);
     }
   }
-  if (r.issue && r.issue !== 'choose') row.append(cell('span','why',t(r.issue)));
+  if (r.issue && r.issue !== 'choose') {
+    const hint = proposed ? (r.issue === 'path' ? 'winPunctuation' : 'winPair') : r.issue;
+    row.append(cell('span','why',t(hint)));
+  }
   return row;
 }
 function render() {
+  const exercise = current?.demo === 'windows';
+  $('main-title').textContent = t(exercise ? 'winTitle' : 'title');
+  document.querySelector('[data-t="intro"]').textContent = t(exercise ? 'winIntro' : 'intro');
+  document.title = 'ZipName Lab · ' + $('main-title').textContent;
   $('board').hidden = !current;
+  $('board').classList.toggle('preview-names', winMode);
   if (!current) return;
   const { zip, demo, name } = current;
   const { rows, blocked } = report;
@@ -187,13 +228,27 @@ function render() {
   $('stats').textContent = rows.length + ' ' + t('files') + ' · ' + sizeText(zip.file.size);
   $('badge').textContent = t(demo ? 'demo' : 'yours');
   $('sample').textContent = t(demo ? 'download' : 'sample');
-  $('larger').hidden = !demo;
+  $('windows-sample').hidden = !demo;
+  $('windows-sample').textContent = t(exercise ? 'originalDemo' : 'windowsDemo');
+  $('larger').hidden = !demo || exercise;
+  $('rename').hidden = !proposed;
+  $('rename').classList.toggle('active',winMode);
+  $('rename-title').textContent = t(winMode ? 'winCount' : 'winProblem').replace('{n}',renamed);
+  $('rename-text').textContent = t(winMode ? 'winScope' : 'winExplain');
+  const switcher = $('switch-names');
+  switcher.textContent = t(winMode ? 'winBack' : 'winPlan').replace('{n}',renamed);
+  switcher.setAttribute('aria-pressed',String(winMode));
+  switcher.className = winMode ? 'secondary' : 'solid';
+  $('name-key').hidden = $('name-map').hidden = !winMode;
+  $('pending-label').textContent = t(winMode ? 'winChanges' : 'pending');
+  $('save-label').textContent = t(winMode ? 'winSave' : 'save');
   $('larger').textContent = t(demo === 'bulk' ? 'smaller' : 'larger');
   $('toggle').textContent = t(demo === 'bulk' ? 'bulkDemo' : demo ? 'compare' : 'change');
-  const needsChoice = rows.some(r => !r.locked);
+  const needsChoice = !winMode && rows.some(r => !r.locked);
   $('tools').hidden = !needsChoice;
   $('toggle').hidden = !needsChoice;
-  $('step').textContent = t(needsChoice ? 'step' : rows.length ? 'locked' : 'empty');
+  $('step').textContent = t(winMode ? 'winAll' : needsChoice ? 'step' : proposed ? 'winProblem' : rows.length ? 'locked' : 'empty');
+  $('step').parentElement.hidden = !!proposed && !needsChoice;
   $('filter').hidden = demo !== 'bulk' && (demo || rows.length <= 1);
   const keys = ['left', 'right'];
   sides = keys.map((key, i) => {
@@ -201,7 +256,9 @@ function render() {
     return sides[i]?.code === code ? sides[i] : compare(zip, code);
   });
   const query = $('find').value, pending = $('pending').checked;
-  const { shown, picks } = matching(rows, sides, query, pending);
+  const { shown, picks } = winMode
+    ? { shown:windowsMatches(rows, query, pending), picks:[[],[]] }
+    : matching(rows, sides, query, pending);
   batches = picks;
   $('count').textContent = t('matches').replace('{n}', shown.length).replace('{total}', rows.length);
   $('unfilter').hidden = !(query || pending);
@@ -211,10 +268,10 @@ function render() {
   $('scope').hidden = !needsChoice || $('filter').hidden;
   $('scope').textContent = t('batch');
   const more = $('remaining-action');
-  $('progress-bar').hidden = rows.length <= 8;
+  $('progress-bar').hidden = rows.length <= 8 || winMode;
   $('remaining').textContent = blocked ? blocked + ' ' + t('unresolved')
     : sent ? t('done') : t('doneArea').replace('{n}', rows.length);
-  more.textContent = t(blocked ? 'remainingAction' : 'save');
+  more.textContent = t(blocked ? 'remainingAction' : winMode ? 'winSave' : 'save');
   more.className = blocked ? 'link' : 'solid';
   keys.forEach((key, i) => {
     const btn = $('all-' + key);
@@ -249,14 +306,30 @@ function render() {
   if (!shown.length && rows.length) $('rows').append(cell('p','empty',t('none')));
   $('save').disabled = !!blocked || !rows.length || !!job;
   $('ready').textContent = !rows.length ? t('empty') : blocked ? blocked + ' ' + t('unresolved') : t(sent ? 'done' : 'ready');
-  $('detail').textContent = t(blocked ? 'review' : sent ? 'saved' : 'detail');
+  $('detail').textContent = t(proposed && blocked ? 'winPunctuation' : blocked ? 'review' : sent ? 'saved' : 'detail');
 }
-function refresh() {
+function windowsMatches(rows, search, changedOnly) {
+  const q = search.trim().normalize('NFC').toLowerCase();
+  return rows.filter(row => (!changedOnly || row.original !== undefined) &&
+    (!q || [row.original,row.name].some(s => s?.normalize('NFC').toLowerCase().includes(q))));
+}
+function refresh(showPreview = false) {
   if (!current) return;
   sent = false;
   const active = document.activeElement;
   const old = active.closest('.row')?.dataset.entry, code = active.dataset.encoding;
-  report = plan(current.zip, options);
+  decoded = plan(current.zip, options);
+  proposed = null;
+  renamed = 0;
+  if (decoded.blocked && decoded.rows.every(r => !r.issue || ['path','collision'].includes(r.issue))) {
+    const result = plan(current.zip, { overrides:options.overrides, windows:true });
+    if (!result.blocked) {
+      renamed = result.rows.filter(r => r.original !== undefined).length;
+      if (renamed) proposed = result;
+    }
+  }
+  winMode = showPreview === true && !!proposed;
+  report = winMode ? proposed : decoded;
   render();
   if (old && active.tagName !== 'BODY') {
     const row = $('rows').querySelector('[data-entry="' + old + '"]');
@@ -267,7 +340,8 @@ function refresh() {
 function clearFile() {
   job?.abort();
   job = null;
-  current = report = null;
+  current = report = decoded = proposed = null;
+  winMode = false; renamed = 0;
   options = picker(); sides = []; batches = []; sent = false;
   $('quick').replaceChildren(); $('count').textContent = '';
   $('remaining').textContent = $('ready').textContent = '';
@@ -294,10 +368,10 @@ async function loadFile(blob, name, demo = false) {
     current = { zip, name, demo };
     if (demo) {
       $('left').value = 'gb18030'; $('right').value = 'shift_jis';
-      if (demo !== 'bulk') options = picker({ 1:'gb18030', 2:'shift_jis' });
+      if (demo === true) options = picker({ 1:'gb18030', 2:'shift_jis' });
     }
     job = null;
-    refresh();
+    refresh(demo === 'windows');
   } catch (e) {
     if (job === controller) { job = null; alertError(e); }
   } finally {
@@ -305,6 +379,24 @@ async function loadFile(blob, name, demo = false) {
   }
 }
 const demoArchive = () => loadFile(example(), 'mixed-names.zip', true);
+const windowsArchive = () => loadFile(windowsExample(), 'windows-names.zip', 'windows');
+$('windows-sample').onclick = () => current?.demo === 'windows' ? demoArchive() : windowsArchive();
+$('switch-names').onclick = () => {
+  if (!current || !proposed || job) return;
+  winMode = !winMode;
+  report = winMode ? proposed : decoded;
+  $('find').value = '';
+  $('pending').checked = false;
+  sent = false; page = 0;
+  render();
+};
+$('name-map').onclick = () => {
+  if (job || !winMode || !proposed || !current) return;
+  const changed = proposed.rows.filter(r=>r.original!==undefined)
+    .map(({id,original,name})=>({id,original,name}));
+  const data = JSON.stringify(changed,null,2) + '\n';
+  downloadBlob(new Blob([data],{type:'application/json'}), 'zip-name-changes.json');
+};
 $('open').onclick = () => $('file').click();
 $('file').onchange = () => {
   const file = $('file').files[0];
@@ -323,8 +415,8 @@ $('clear').onclick = () => {
 $('save').onclick = () => {
   if (job || !current || !report?.rows.length || report.blocked) return;
   try {
-    const copy = rewrite(current.zip, options);
-    downloadBlob(copy,current.name.replace(/\.zip$/i,'') + '-utf8.zip');
+    const copy = rewrite(current.zip, { overrides:options.overrides, windows:winMode });
+    downloadBlob(copy,current.name.replace(/\.zip$/i,'') + (winMode ? '-windows.zip' : '-utf8.zip'));
     sent = true; render();
   } catch (e) { alertError(e); }
 };
@@ -346,6 +438,7 @@ for (const op of ['reset','undo','redo']) {
 $('remaining-action').onclick = () => {
   if (!current) return;
   if (!report.blocked) { $('save').click(); return; }
+  if (proposed) { $('switch-names').focus(); return; }
   $('find').value = ''; $('pending').checked = true;
   page = 0; render();
   const first = $('rows').querySelector('select, button:enabled');
@@ -377,4 +470,5 @@ window.addEventListener('drop', e => {
   loadFile(files[0],files[0].name);
 });
 translate();
-demoArchive();
+if (landing?.[2] === 'windows') windowsArchive();
+else demoArchive();
